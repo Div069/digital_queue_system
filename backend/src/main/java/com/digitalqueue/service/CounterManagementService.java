@@ -1,0 +1,103 @@
+package com.digitalqueue.service;
+
+import com.digitalqueue.domain.TokenStatus;
+import com.digitalqueue.exception.ApiException;
+import com.digitalqueue.persistence.entity.CounterEntity;
+import com.digitalqueue.persistence.entity.TokenEntity;
+import com.digitalqueue.persistence.repo.CounterRepository;
+import com.digitalqueue.persistence.repo.TokenRepository;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@org.springframework.context.annotation.Profile("local")
+public class CounterManagementService {
+
+    private final CounterRepository counterRepository;
+    private final TokenRepository tokenRepository;
+
+    public CounterManagementService(CounterRepository counterRepository, TokenRepository tokenRepository) {
+        this.counterRepository = counterRepository;
+        this.tokenRepository = tokenRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public int activeCounterCount(UUID queueId) {
+        return (int) counterRepository.countByQueueIdAndActiveTrue(queueId);
+    }
+
+    @Transactional
+    public int setActiveCounterCount(UUID queueId, int desiredCount) {
+        if (desiredCount < 1 || desiredCount > 12) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_COUNT", "Counter count must be 1–12");
+        }
+        long pipeline = tokenRepository.countByQueueIdAndStatusIn(
+                queueId, List.of(TokenStatus.WAITING, TokenStatus.CALLED));
+        if (pipeline > 0) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "PIPELINE_NOT_EMPTY",
+                    "Finish or clear all waiting/called customers before changing counter count");
+        }
+        List<CounterEntity> existing = counterRepository.findByQueueIdAndActiveTrueOrderByIdAsc(queueId);
+        int active = existing.size();
+        if (desiredCount > active) {
+            for (int n = active + 1; n <= desiredCount; n++) {
+                CounterEntity c = new CounterEntity();
+                c.setId(UUID.randomUUID());
+                c.setQueueId(queueId);
+                c.setLabel("Counter " + n);
+                c.setActive(true);
+                counterRepository.save(c);
+            }
+        } else if (desiredCount < active) {
+            List<CounterEntity> toDeactivate = new ArrayList<>(existing.subList(desiredCount, active));
+            for (CounterEntity c : toDeactivate) {
+                c.setActive(false);
+            }
+        }
+        return (int) counterRepository.countByQueueIdAndActiveTrue(queueId);
+    }
+
+    /** Initial assignment only — never moves customers already allocated to a counter. */
+    @Transactional
+    public void assignCounterForNewToken(UUID queueId, UUID tokenId) {
+        TokenEntity token = tokenRepository.findById(tokenId).orElse(null);
+        if (token == null || token.getStatus() != TokenStatus.WAITING || token.getAssignedCounterId() != null) {
+            return;
+        }
+        List<CounterEntity> counters = counterRepository.findByQueueIdAndActiveTrueOrderByIdAsc(queueId);
+        if (counters.isEmpty()) {
+            return;
+        }
+        CounterEntity pick = counters.getFirst();
+        long minLoad = Long.MAX_VALUE;
+        for (CounterEntity counter : counters) {
+            long load = tokenRepository.countByQueueIdAndStatusAndAssignedCounterId(
+                    queueId, TokenStatus.WAITING, counter.getId());
+            if (load < minLoad) {
+                minLoad = load;
+                pick = counter;
+            }
+        }
+        token.setAssignedCounterId(pick.getId());
+    }
+
+    @Transactional
+    public void setAssignedCounterManually(UUID tokenId, UUID counterId) {
+        TokenEntity token = tokenRepository
+                .findById(tokenId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TOKEN_NOT_FOUND", "Token not found"));
+        if (token.getStatus() != TokenStatus.WAITING) {
+            throw new ApiException(HttpStatus.CONFLICT, "INVALID_STATE", "Only WAITING customers can change counter");
+        }
+        CounterEntity counter = counterRepository
+                .findByIdAndQueueIdAndActiveTrue(counterId, token.getQueueId())
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "COUNTER_INVALID", "Counter not found"));
+        token.setAssignedCounterId(counter.getId());
+    }
+}
