@@ -125,17 +125,25 @@ const api = {
       body: JSON.stringify({ code: String(code).trim().toUpperCase() }),
     });
   },
-  getCounterCount(queueId) {
+  getCounterCount(queueId, authHeader) {
+    const auth = authHeader || adminAuth();
+    if (!auth) {
+      return Promise.reject(Object.assign(new Error("Unauthorized"), { status: 401 }));
+    }
     return dqFetch(`/api/v1/admin/queues/${queueId}/counters/count`, {
-      headers: { Authorization: adminAuth() },
+      headers: { Authorization: auth },
     });
   },
-  setCounterCount(queueId, count) {
+  setCounterCount(queueId, count, authHeader) {
+    const auth = authHeader || adminAuth();
+    if (!auth) {
+      return Promise.reject(Object.assign(new Error("Unauthorized"), { status: 401 }));
+    }
     return dqFetch(`/api/v1/admin/queues/${queueId}/counters/count`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: adminAuth(),
+        Authorization: auth,
       },
       body: JSON.stringify({ count }),
     });
