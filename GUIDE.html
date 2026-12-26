@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Digital Queue System — Interactive Guide</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --surface2: #243044;
+      --text: #e7ecf3;
+      --muted: #8b9cb3;
+      --accent: #3b82f6;
+      --accent2: #22c55e;
+      --warn: #f59e0b;
+      --border: #2d3a4f;
+      --radius: 12px;
+      --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      min-height: 100vh;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      nav.sidebar {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        max-height: none;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      nav.sidebar ul { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.5rem; }
+      nav.sidebar li { margin: 0; }
+      nav.sidebar a { padding: 0.35rem 0.6rem; font-size: 0.8rem; }
+    }
+    nav.sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 1.25rem 1rem;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    nav.sidebar h1 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin: 0 0 0.25rem;
+      color: var(--accent);
+    }
+    nav.sidebar .sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+    nav.sidebar ul { list-style: none; padding: 0; margin: 0; }
+    nav.sidebar li { margin: 0.15rem 0; }
+    nav.sidebar a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.85rem;
+      display: block;
+      padding: 0.4rem 0.6rem;
+      border-radius: 8px;
+      transition: background 0.15s, color 0.15s;
+    }
+    nav.sidebar a:hover, nav.sidebar a.active {
+      background: var(--surface2);
+      color: var(--text);
+    }
+    main {
+      padding: 2rem 2.5rem 4rem;
+      max-width: 920px;
+    }
+    section {
+      margin-bottom: 3rem;
+      scroll-margin-top: 1rem;
+    }
+    h2 {
+      font-size: 1.5rem;
+      margin: 0 0 0.75rem;
+      border-bottom: 2px solid var(--accent);
+      padding-bottom: 0.35rem;
+      display: inline-block;
+    }
+    h3 { font-size: 1.1rem; margin: 1.25rem 0 0.5rem; color: #cbd5e1; }
+    p { color: #c5d0de; margin: 0.5rem 0; }
+    .lead {
+      font-size: 1.05rem;
+      background: var(--surface);
+      border-left: 4px solid var(--accent2);
+      padding: 1rem 1.25rem;
+      border-radius: var(--radius);
+      margin: 1rem 0;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      margin-right: 0.35rem;
+    }
+    .badge-mvp { background: #14532d; color: #86efac; }
+    .badge-later { background: #422006; color: #fcd34d; }
+    .badge-core { background: #1e3a5f; color: #93c5fd; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 0.75rem;
+      margin: 1rem 0;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .card.selected { border-color: var(--accent2); box-shadow: 0 0 0 1px var(--accent2); }
+    .card h4 { margin: 0 0 0.35rem; font-size: 0.95rem; }
+    .card p { margin: 0; font-size: 0.8rem; color: var(--muted); }
+    .card-detail {
+      background: var(--surface2);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .card-detail.show { display: block; }
+    .flow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      margin: 1rem 0;
+    }
+    .flow-step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .flow-step.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .flow-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      min-height: 120px;
+    }
+    .flow-panel strong { color: var(--accent2); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      margin: 1rem 0;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.55rem 0.75rem;
+      text-align: left;
+    }
+    th { background: var(--surface2); color: var(--muted); font-weight: 600; }
+    tr:nth-child(even) td { background: rgba(26, 35, 50, 0.5); }
+    .accordion {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin: 0.5rem 0;
+      overflow: hidden;
+    }
+    .accordion button {
+      width: 100%;
+      text-align: left;
+      background: var(--surface);
+      border: none;
+      color: var(--text);
+      padding: 0.85rem 1rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .accordion button:hover { background: var(--surface2); }
+    .accordion .body {
+      display: none;
+      padding: 0 1rem 1rem;
+      font-size: 0.9rem;
+      color: #c5d0de;
+    }
+    .accordion.open .body { display: block; }
+    .accordion .chevron { transition: transform 0.2s; }
+    .accordion.open .chevron { transform: rotate(180deg); }
+    .mermaid {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      margin: 1rem 0;
+    }
+    .mermaid svg .edgePath path,
+    .mermaid svg .flowchart-link,
+    .mermaid svg path.path {
+      stroke: #ffffff !important;
+    }
+    .mermaid svg .arrowheadPath,
+    .mermaid svg marker path {
+      fill: #ffffff !important;
+      stroke: #ffffff !important;
+    }
+    .quiz {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      margin: 0.75rem 0;
+      border: 1px solid var(--border);
+    }
+    .quiz .q { font-weight: 600; margin-bottom: 0.5rem; }
+    .quiz .a {
+      display: none;
+      margin-top: 0.5rem;
+      padding-top: 0.5rem;
+      border-top: 1px dashed var(--border);
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .quiz.revealed .a { display: block; }
+    .quiz button {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      padding: 0.35rem 0.75rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    #glossary-search {
+      width: 100%;
+      max-width: 400px;
+      padding: 0.6rem 0.85rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      margin-bottom: 0.75rem;
+    }
+    .glossary-item { margin: 0.5rem 0; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+    .glossary-item.hidden { display: none; }
+    .glossary-item dt { font-weight: 700; color: var(--accent2); }
+    .glossary-item dd { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.88rem; }
+    .state-btns { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.75rem 0; }
+    .state-btns button {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.4rem 0.7rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    .state-btns button.on { background: var(--accent); border-color: var(--accent); }
+    #state-explainer { font-size: 0.9rem; color: #c5d0de; min-height: 3rem; }
+    footer {
+      margin-top: 3rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    a.ext { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <nav class="sidebar" aria-label="Sections">
+      <h1>Digital Queue</h1>
+      <p class="sub">Interactive SDE-1 guide · design doc</p>
+      <ul>
+        <li><a href="#start">Start here</a></li>
+        <li><a href="#problem">Problem</a></li>
+        <li><a href="#users">4 users</a></li>
+        <li><a href="#qrs">Two QRs</a></li>
+        <li><a href="#journey">Customer journey</a></li>
+        <li><a href="#stack">Tech stack</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="#token-states">Token states</a></li>
+        <li><a href="#engineering">Hard problems</a></li>
+        <li><a href="#mvp">MVP vs later</a></li>
+        <li><a href="#interview">Interview kit</a></li>
+        <li><a href="#glossary">Glossary</a></li>
+      </ul>
+    </nav>
+
+    <main>
+      <section id="start">
+        <h2>Start here</h2>
+        <p class="lead">
+          A <strong>digital queue</strong> for walk-in businesses: scan a QR, get token <strong>A-042</strong> on your phone,
+          wait elsewhere, get alerts, show a <strong>claim QR</strong> at the counter. No app install.
+        </p>
+        <p>
+          <span class="badge badge-core">Design reference</span>
+          Features are <strong>planned</strong> until you build them. Full detail:
+          <a class="ext" href="DOCUMENTATION.md">DOCUMENTATION.md</a> (open in editor).
+        </p>
+        <h3>How to use this page</h3>
+        <ul>
+          <li>Click <strong>sidebar</strong> sections or use the <strong>journey steps</strong> below.</li>
+          <li>Click <strong>tech cards</strong> and <strong>accordions</strong> to expand.</li>
+          <li><strong>Interview</strong> cards: click “Show answer”.</li>
+          <li><strong>Token states</strong>: click buttons to see what each means.</li>
+        </ul>
+      </section>
+
+      <section id="problem">
+        <h2>Problem & solution</h2>
+        <h3>What goes wrong today?</h3>
+        <table>
+          <thead><tr><th>Method</th><th>Why it hurts</th></tr></thead>
+          <tbody>
+            <tr><td>Physical line</td><td>Crowding, fights, no ETA</td></tr>
+            <tr><td>Paper token</td><td>Must stay close; lose slip</td></tr>
+            <tr><td>TV turn number</td><td><strong>Still must stay in room</strong> — not personal, no pocket alert</td></tr>
+          </tbody>
+        </table>
+        <p class="lead">
+          We attach the queue to the <strong>customer’s phone</strong>: live position, wait <strong>range</strong>, web push, counter directions.
+        </p>
+      </section>
+
+      <section id="users">
+        <h2>Four users (four web screens)</h2>
+        <p>All talk to <strong>one API</strong> — never to each other.</p>
+        <div class="cards" id="user-cards">
+          <div class="card" data-detail="customer-detail">
+            <h4>📱 Customer</h4>
+            <p>Join, wait, claim QR, cancel</p>
+          </div>
+          <div class="card" data-detail="staff-detail">
+            <h4>👤 Staff</h4>
+            <p>Call next, scan, served, no-show</p>
+          </div>
+          <div class="card" data-detail="tv-detail">
+            <h4>📺 TV</h4>
+            <p>Now serving + counter</p>
+          </div>
+          <div class="card" data-detail="admin-detail">
+            <h4>⚙️ Admin</h4>
+            <p>Queue, counters, entrance QR</p>
+          </div>
+        </div>
+        <div id="customer-detail" class="card-detail">
+          <strong>Customer:</strong> REST (join, cancel) + <strong>SSE</strong> for live updates + <strong>web push</strong> when ~3 away / called.
+        </div>
+        <div id="staff-detail" class="card-detail">
+          <strong>Staff:</strong> Authenticated REST. <strong>Response</strong> confirms action; customers get <strong>push/SSE</strong> separately.
+        </div>
+        <div id="tv-detail" class="card-detail">
+          <strong>TV:</strong> Read-only. SSE or light polling for “now serving”.
+        </div>
+        <div id="admin-detail" class="card-detail">
+          <strong>Admin:</strong> Setup business, one queue (MVP), counters, print entrance QR link.
+        </div>
+      </section>
+
+      <section id="qrs">
+        <h2>Two QRs (don’t mix up)</h2>
+        <table>
+          <thead><tr><th></th><th>Entrance QR</th><th>Personal claim QR</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Where</strong></td><td>Poster at door</td><td>Customer phone</td></tr>
+            <tr><td><strong>When</strong></td><td>Before token</td><td>When status = <strong>CALLED</strong></td></tr>
+            <tr><td><strong>Who scans</strong></td><td>Customer scans poster</td><td><strong>Staff</strong> scans phone</td></tr>
+            <tr><td><strong>Purpose</strong></td><td>Join the queue</td><td>Prove you are A-042</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="journey">
+        <h2>Customer journey (click steps)</h2>
+        <div class="flow" id="flow-steps"></div>
+        <div class="flow-panel" id="flow-panel"></div>
+      </section>
+
+      <section id="stack">
+        <h2>Locked tech stack</h2>
+        <p>Click a layer. Skipped for now: ShedLock, Prometheus, Grafana.</p>
+        <div class="cards" id="stack-cards"></div>
+        <div id="stack-detail" class="card-detail show" style="display:block;">
+          Select a card above.
+        </div>
+      </section>
+
+      <section id="architecture">
+        <h2>Architecture (simple)</h2>
+        <p><strong>Golden rule:</strong> PostgreSQL = truth. Redis = fast copy (rebuildable). Kafka = after-commit fan-out (outbox).</p>
+        <pre class="mermaid">
+flowchart TB
+  subgraph clients [Browsers]
+    C[Customer]
+    S[Staff]
+    T[TV]
+  end
+  API[Spring Boot API]
+  PG[(PostgreSQL)]
+  R[(Redis)]
+  K[Kafka]
+  C -->|REST + SSE| API
+  S -->|REST| API
+  T -->|SSE| API
+  API --> PG
+  API --> R
+  PG -->|outbox relay| K
+  K -->|consumers| R
+  K -->|notifier| PUSH[Web Push]
+        </pre>
+        <div class="accordion">
+          <button type="button">API response vs SSE push <span class="chevron">▼</span></button>
+          <div class="body">
+            <p><strong>Response:</strong> Staff taps Call next → HTTP reply “OK, A-042” to that staff browser.</p>
+            <p><strong>Push (SSE):</strong> All waiting phones + TV get new positions without clicking — server streams updates.</p>
+          </div>
+        </div>
+        <div class="accordion">
+          <button type="button">Outbox in one sentence <span class="chevron">▼</span></button>
+          <div class="body">
+            Save token change + event row in <strong>same DB transaction</strong>; a small job publishes to Kafka later. No “saved DB but lost event” on crash.
+          </div>
+        </div>
+      </section>
+
+      <section id="token-states">
+        <h2>Token lifecycle</h2>
+        <div class="state-btns" id="state-btns"></div>
+        <p id="state-explainer"></p>
+        <pre class="mermaid">
+stateDiagram-v2
+  [*] --> WAITING: enroll
+  WAITING --> CALLED: call next
+  WAITING --> CANCELLED: cancel
+  CALLED --> SERVED: verify + served
+  CALLED --> WAITING: 1st no-show
+  CALLED --> NO_SHOW: 2nd no-show
+        </pre>
+      </section>
+
+      <section id="engineering">
+        <h2>Hard problems (accordions)</h2>
+        <div class="accordion open">
+          <button type="button">Two counters, Call next together <span class="chevron">▼</span></button>
+          <div class="body">
+            PostgreSQL picks next WAITING row with <code>FOR UPDATE SKIP LOCKED</code> — second counter gets a different row.
+          </div>
+        </div>
+        <div class="accordion">
+          <button type="button">No-show <span class="chevron">▼</span></button>
+          <div class="body">
+            ~3 min after CALLED; Redis sorted set + periodic sweeper; 1st miss → slightly back; 2nd → NO_SHOW. Claim verify can cancel timer (proposed).
+          </div>
+        </div>
+        <div class="accordion">
+          <button type="button">Duplicate “3 away” push <span class="chevron">▼</span></button>
+          <div class="body">
+            Kafka may deliver twice. Redis <code>SET notified:{token}:3 NX</code> — only first send notifies.
+          </div>
+        </div>
+        <div class="accordion">
+          <button type="button">Redis wiped <span class="chevron">▼</span></button>
+          <div class="body">
+            Rebuild open queue from PostgreSQL WAITING/CALLED tokens. No lost tokens.
+          </div>
+        </div>
+        <div class="accordion">
+          <button type="button">Priority seniors <span class="chevron">▼</span></button>
+          <div class="body">
+            <span class="badge badge-later">Future</span>
+            sort_score = joined_time − boost. MVP is FIFO only.
+          </div>
+        </div>
+      </section>
+
+      <section id="mvp">
+        <h2>MVP vs later</h2>
+        <table>
+          <thead><tr><th>MVP</th><th>Later</th></tr></thead>
+          <tbody>
+            <tr><td>One business, one queue</td><td>Multi-tenant</td></tr>
+            <tr><td>QR join + staff console</td><td>POS auto-enroll</td></tr>
+            <tr><td>FIFO</td><td>Priority boost</td></tr>
+            <tr><td>Web push</td><td>SMS, WhatsApp</td></tr>
+            <tr><td>Claim QR</td><td>Rotating entrance QR</td></tr>
+            <tr><td>Postgres + Redis + Kafka + SSE</td><td>Analytics, voice TV</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Build order:</strong> Postgres + API → web UIs → SSE → Redis → Outbox/Kafka → claim → web push.</p>
+      </section>
+
+      <section id="interview">
+        <h2>Interview kit</h2>
+        <p class="lead" id="pitch-1min">
+          Digital queue for walk-ins: QR join, token on phone, SSE + web push, Postgres SKIP LOCKED for counters,
+          claim QR at desk, outbox + Kafka for async updates and notifications.
+        </p>
+        <button type="button" id="copy-pitch" style="margin-bottom:1rem;padding:0.5rem 1rem;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer;">Copy 1-min pitch</button>
+
+        <div class="quiz">
+          <div class="q">Why not only a TV showing turn numbers?</div>
+          <button type="button" onclick="toggleQuiz(this)">Show answer</button>
+          <div class="a">Broadcast, not personal — you must stay in the room; no pocket alert or “your” counter on phone.</div>
+        </div>
+        <div class="quiz">
+          <div class="q">Why PostgreSQL over MongoDB for this?</div>
+          <button type="button" onclick="toggleQuiz(this)">Show answer</button>
+          <div class="a">Fair “next waiting” needs concurrent row updates + transactions; relational model + SKIP LOCKED fits queue correctness.</div>
+        </div>
+        <div class="quiz">
+          <div class="q">Why Kafka if we already have Postgres?</div>
+          <button type="button" onclick="toggleQuiz(this)">Show answer</button>
+          <div class="a">Postgres stores truth; Kafka decouples side effects (Redis projection, push) so slow notify doesn’t block Call next.</div>
+        </div>
+        <div class="quiz">
+          <div class="q">Is Kafka overkill?</div>
+          <button type="button" onclick="toggleQuiz(this)">Show answer</button>
+          <div class="a">Honest: one tiny clinic could start sync-only; we use Kafka to learn event-driven design and scale to many consumers.</div>
+        </div>
+      </section>
+
+      <section id="glossary">
+        <h2>Glossary</h2>
+        <input type="search" id="glossary-search" placeholder="Filter terms…" aria-label="Filter glossary" />
+        <dl id="glossary-list"></dl>
+      </section>
+
+      <footer>
+        Digital Queue & Token System · Interactive guide v1 · Pairs with DOCUMENTATION.md
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "base",
+      themeVariables: {
+        darkMode: true,
+        background: "#0f172a",
+        primaryColor: "#1e293b",
+        primaryTextColor: "#f1f5f9",
+        primaryBorderColor: "#94a3b8",
+        lineColor: "#ffffff",
+        arrowheadColor: "#ffffff",
+        edgeLabelBackground: "#1e293b",
+        edgeLabelTextColor: "#e2e8f0",
+        mainBkg: "#1e293b",
+        textColor: "#f1f5f9",
+        stateLabelColor: "#0f172a",
+        labelTextColor: "#f1f5f9"
+      }
+    });
+
+    const flowData = [
+      { title: "1. Scan", text: "Customer scans <strong>entrance QR</strong> at door → mobile web opens (queue in URL)." },
+      { title: "2. Join", text: "Name + phone → API creates token <strong>WAITING</strong> in Postgres (+ outbox). Shows A-042, position, ETA range." },
+      { title: "3. Wait", text: "Customer leaves; <strong>SSE</strong> streams position changes. TV shows who is serving now." },
+      { title: "4. Alert", text: "~3 away → <strong>web push</strong> (deduped in Redis). Customer heads back." },
+      { title: "5. Called", text: "Staff <strong>Call next</strong> → CALLED + counter. <strong>Claim QR</strong> appears on phone; TV updates." },
+      { title: "6. Verify", text: "Staff scans claim QR → API checks signature + counter → allow <strong>Served</strong>." },
+      { title: "7. Done", text: "SERVED → line moves; others get SSE updates. Or no-show path if they never verify in time." }
+    ];
+
+    const flowEl = document.getElementById("flow-steps");
+    const panelEl = document.getElementById("flow-panel");
+    flowData.forEach((step, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "flow-step" + (i === 0 ? " active" : "");
+      btn.textContent = step.title;
+      btn.onclick = () => {
+        document.querySelectorAll(".flow-step").forEach((b, j) => b.classList.toggle("active", j === i));
+        panelEl.innerHTML = step.text;
+      };
+      flowEl.appendChild(btn);
+    });
+    panelEl.innerHTML = flowData[0].text;
+
+    document.querySelectorAll("#user-cards .card").forEach((card) => {
+      card.addEventListener("click", () => {
+        document.querySelectorAll("#user-cards .card").forEach((c) => c.classList.remove("selected"));
+        document.querySelectorAll(".card-detail").forEach((d) => d.classList.remove("show"));
+        card.classList.add("selected");
+        const id = card.getAttribute("data-detail");
+        document.getElementById(id).classList.add("show");
+      });
+    });
+
+    const stackItems = [
+      { id: "spring", title: "Spring Boot 3", blurb: "API, rules, SSE, schedule", detail: "Java 21 backend: REST endpoints, transactions, security, outbox relay scheduler, SseEmitter." },
+      { id: "pg", title: "PostgreSQL", blurb: "Source of truth", detail: "Tokens, businesses, outbox. SKIP LOCKED for call-next. Flyway migrations." },
+      { id: "redis", title: "Redis", blurb: "Fast queue view", detail: "Sorted set order, pub/sub wake API nodes, no-show timers, notify dedup keys. Rebuild from PG if lost." },
+      { id: "kafka", title: "Kafka + Outbox", blurb: "Async fan-out", detail: "After commit: projector updates Redis; notifier sends web push. At-least-once → idempotent consumers." },
+      { id: "sse", title: "SSE", blurb: "Live browser updates", detail: "One-way server → customer/TV. Lighter than WebSockets for this use case." },
+      { id: "fe", title: "React / Next + Tailwind", blurb: "4 web UIs", detail: "Customer PWA (service worker), staff, TV, admin." },
+      { id: "push", title: "Web Push + VAPID", blurb: "Alerts away from tab", detail: "Service worker receives push when ~3 away or called." },
+      { id: "qr", title: "QR + signing", blurb: "Join + claim", detail: "Entrance QR URL; HMAC-signed claim when CALLED." }
+    ];
+    const stackDetail = document.getElementById("stack-detail");
+    const stackCards = document.getElementById("stack-cards");
+    stackItems.forEach((item, idx) => {
+      const el = document.createElement("div");
+      el.className = "card" + (idx === 0 ? " selected" : "");
+      el.innerHTML = `<h4>${item.title}</h4><p>${item.blurb}</p>`;
+      el.onclick = () => {
+        stackCards.querySelectorAll(".card").forEach((c) => c.classList.remove("selected"));
+        el.classList.add("selected");
+        stackDetail.textContent = item.detail;
+        stackDetail.classList.add("show");
+      };
+      stackCards.appendChild(el);
+    });
+    stackDetail.textContent = stackItems[0].detail;
+
+    const states = {
+      WAITING: "In line. Customer can cancel. No claim QR yet.",
+      CALLED: "Assigned to a counter. Claim QR shown. No-show timer runs (~3 min).",
+      SERVED: "Done. Token closed. Counter can call next.",
+      CANCELLED: "Customer left queue while waiting.",
+      NO_SHOW: "Did not show after policy (2nd miss). Out of normal rotation."
+    };
+    const stateBtns = document.getElementById("state-btns");
+    const stateExplainer = document.getElementById("state-explainer");
+    Object.keys(states).forEach((s, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = s;
+      if (i === 0) b.classList.add("on");
+      b.onclick = () => {
+        stateBtns.querySelectorAll("button").forEach((x) => x.classList.remove("on"));
+        b.classList.add("on");
+        stateExplainer.textContent = states[s];
+      };
+      stateBtns.appendChild(b);
+    });
+    stateExplainer.textContent = states.WAITING;
+
+    document.querySelectorAll(".accordion button").forEach((btn) => {
+      btn.addEventListener("click", () => btn.parentElement.classList.toggle("open"));
+    });
+
+    const glossary = [
+      ["API", "Server menu over HTTP.", "Enroll, call next."],
+      ["SSE", "Server pushes updates on one HTTP stream.", "Live queue position."],
+      ["Outbox", "Events stored in DB then published.", "Safe Kafka handoff."],
+      ["SKIP LOCKED", "Skip rows locked by others.", "Two call-next at once."],
+      ["Idempotency", "Same action twice = same result.", "Notify dedup, staff double-tap."],
+      ["Projection", "Fast copy of truth.", "Redis queue order."],
+      ["VAPID", "Keys for web push identity.", "Push notifications."],
+      ["CORS", "Browser rule for cross-origin API.", "React → Spring."],
+      ["Transaction", "All-or-nothing DB writes.", "Token + outbox together."],
+      ["Pub/Sub", "Broadcast message.", "Redis queue changed."]
+    ];
+    const gList = document.getElementById("glossary-list");
+    glossary.forEach(([term, def, proj]) => {
+      const div = document.createElement("div");
+      div.className = "glossary-item";
+      div.innerHTML = `<dt>${term}</dt><dd>${def} <em>In project:</em> ${proj}</dd>`;
+      gList.appendChild(div);
+    });
+    document.getElementById("glossary-search").addEventListener("input", (e) => {
+      const q = e.target.value.toLowerCase();
+      gList.querySelectorAll(".glossary-item").forEach((item) => {
+        item.classList.toggle("hidden", !item.textContent.toLowerCase().includes(q));
+      });
+    });
+
+    function toggleQuiz(btn) {
+      btn.closest(".quiz").classList.add("revealed");
+      btn.textContent = "Answer shown";
+      btn.disabled = true;
+    }
+
+    document.getElementById("copy-pitch").onclick = () => {
+      navigator.clipboard.writeText(document.getElementById("pitch-1min").innerText);
+    };
+
+    const sections = document.querySelectorAll("main section[id]");
+    const navLinks = document.querySelectorAll("nav.sidebar a");
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            navLinks.forEach((a) => {
+              a.classList.toggle("active", a.getAttribute("href") === "#" + e.target.id);
+            });
+          }
+        });
+      },
+      { rootMargin: "-20% 0px -60% 0px" }
+    );
+    sections.forEach((s) => obs.observe(s));
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+.gradle-home/
+.docker-data/
+backend/.gradle/
+backend/build/
+backend/out/
+.idea/
+*.iml
+.DS_Store
+*.log

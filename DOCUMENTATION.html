@@ -1,0 +1,1991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Digital Queue System — Full Documentation</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #1d4ed8;
+      --tech-bg: #dbeafe;
+      --tech-fg: #1e3a8a;
+      --concept-bg: #fef3c7;
+      --concept-fg: #92400e;
+      --panel: #fff;
+      --code-bg: #1e293b;
+      --code-fg: #e2e8f0;
+      --sidebar-w: 280px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-size: 16px;
+      line-height: 1.65;
+      color: var(--text);
+      background: var(--bg);
+    }
+    .page {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) 1fr;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1000px) {
+      .page { grid-template-columns: 1fr; }
+      nav.doc-nav { position: relative; height: auto; max-height: 40vh; }
+    }
+    nav.doc-nav {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 1.25rem 1rem;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      font-size: 0.8rem;
+    }
+    nav.doc-nav .brand {
+      font-weight: 800;
+      color: var(--accent);
+      font-size: 0.95rem;
+      margin-bottom: 0.25rem;
+    }
+    nav.doc-nav .tagline { color: var(--muted); margin-bottom: 1rem; font-size: 0.75rem; }
+    nav.doc-nav a { color: var(--muted); text-decoration: none; display: block; padding: 0.2rem 0; }
+    nav.doc-nav a:hover { color: var(--accent); }
+    nav.doc-nav ul { padding-left: 1rem; margin: 0.25rem 0 0.75rem; }
+    nav.doc-nav > ul { padding-left: 0; list-style: none; }
+    .content-wrap { padding: 1.5rem 2rem 4rem; min-width: 0; }
+    .learn-panel {
+      background: linear-gradient(135deg, #eff6ff 0%, #fff 50%);
+      border: 2px solid #93c5fd;
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 2rem;
+    }
+    .learn-panel h2 { margin: 0 0 0.5rem; font-size: 1.15rem; color: var(--accent); }
+    .learn-intro { margin: 0 0 1rem; color: var(--muted); font-size: 0.9rem; }
+    .learn-row { margin: 0.65rem 0; }
+    .learn-row strong { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 0.35rem; }
+    .tech-chip {
+      display: inline-block;
+      background: var(--tech-bg);
+      color: var(--tech-fg);
+      font-weight: 600;
+      font-size: 0.78rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      margin: 0.15rem 0.2rem 0.15rem 0;
+    }
+    .deferred-chip {
+      display: inline-block;
+      background: #f1f5f9;
+      color: #64748b;
+      font-size: 0.78rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      margin: 0.15rem 0.2rem 0.15rem 0;
+      text-decoration: line-through;
+    }
+    .learn-deferred { margin-top: 1rem; font-size: 0.85rem; color: var(--muted); }
+    article.doc-body h1 { font-size: 1.75rem; border-bottom: 3px solid var(--accent); padding-bottom: 0.35rem; }
+    article.doc-body h2 { font-size: 1.35rem; margin-top: 2.5rem; color: #1e40af; scroll-margin-top: 1rem; }
+    article.doc-body h3 { font-size: 1.1rem; margin-top: 1.5rem; }
+    article.doc-body p { margin: 0.75rem 0; }
+    article.doc-body table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      margin: 1rem 0;
+      background: var(--panel);
+    }
+    article.doc-body th, article.doc-body td {
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.65rem;
+      text-align: left;
+    }
+    article.doc-body th { background: #f1f5f9; font-weight: 600; }
+    article.doc-body tr:nth-child(even) td { background: #fafafa; }
+    article.doc-body code {
+      background: #e2e8f0;
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      font-size: 0.88em;
+    }
+    article.doc-body pre {
+      background: var(--code-bg);
+      color: var(--code-fg);
+      padding: 1rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.85rem;
+    }
+    article.doc-body pre code { background: none; padding: 0; color: inherit; }
+    div.mermaid {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 1rem;
+      margin: 1rem 0;
+      overflow-x: auto;
+    }
+    .mermaid svg .edgePath path,
+    .mermaid svg .flowchart-link,
+    .mermaid svg path.path {
+      stroke: #ffffff !important;
+    }
+    .mermaid svg .arrowheadPath,
+    .mermaid svg marker path {
+      fill: #ffffff !important;
+      stroke: #ffffff !important;
+    }
+    .mermaid svg .edgeLabel {
+      color: #e2e8f0;
+    }
+    /* ER diagram (Section 8): attribute rows — dark text on light cells */
+    .mermaid svg .er text {
+      fill: #0f172a !important;
+      font-size: 13px !important;
+    }
+    .mermaid svg .er .entityBox .row span,
+    .mermaid svg .er .entityBox .row tspan {
+      fill: #0f172a !important;
+    }
+    .mermaid svg .er .attributeBoxEven rect,
+    .mermaid svg .er .attributeBoxOdd rect {
+      fill: #e2e8f0 !important;
+    }
+    .mermaid svg .er .entityBox rect {
+      fill: #cbd5e1 !important;
+    }
+    .mermaid svg .er .entityLabel {
+      fill: #0f172a !important;
+      font-weight: 700 !important;
+    }
+    .mermaid svg .er .relationshipLabel text {
+      fill: #f8fafc !important;
+    }
+    span.tech {
+      background: var(--tech-bg);
+      color: var(--tech-fg);
+      font-weight: 600;
+      padding: 0.05rem 0.35rem;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    span.concept {
+      background: var(--concept-bg);
+      color: var(--concept-fg);
+      font-weight: 600;
+      padding: 0.05rem 0.35rem;
+      border-radius: 4px;
+    }
+    article.doc-body blockquote {
+      border-left: 4px solid var(--accent);
+      margin: 1rem 0;
+      padding: 0.5rem 1rem;
+      background: #eff6ff;
+      color: var(--muted);
+    }
+    article.doc-body hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+    article.doc-body ul, article.doc-body ol { padding-left: 1.35rem; }
+    .toc { background: #f1f5f9; padding: 1rem; border-radius: 8px; margin: 1rem 0; }
+    .toc ul { list-style: none; padding-left: 0; }
+    footer.doc-footer {
+      margin-top: 3rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .legend {
+      font-size: 0.85rem;
+      margin-bottom: 1.5rem;
+      color: var(--muted);
+    }
+    .legend span.tech, .legend span.concept { font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <nav class="doc-nav">
+      <div class="brand">Digital Queue Docs</div>
+      <div class="tagline">Full MD conversion · SDE-1 prep</div>
+      <p class="tagline"><a href="#learn-panel">↑ Tech to learn</a></p>
+      <div class="toc"><strong>Contents</strong><div class="toc">
+<ul>
+<li><a href="#digital-queue-and-token-management-system-complete-project-documentation">Digital Queue and Token Management System — Complete Project Documentation</a><ul>
+<li><a href="#document-map">Document map</a></li>
+<li><a href="#1-finalised-technology-stack-locked">1. Finalised Technology Stack (LOCKED)</a><ul>
+<li><a href="#stack-at-a-glance">Stack at a glance</a></li>
+<li><a href="#explicitly-optional-or-deferred-not-in-locked-mvp-learning-path">Explicitly optional or deferred (not in locked MVP learning path)</a></li>
+</ul>
+</li>
+<li><a href="#2-business-problem-and-project-overview">2. Business Problem and Project Overview</a><ul>
+<li><a href="#21-the-real-world-problem">2.1 The real-world problem</a></li>
+<li><a href="#22-where-traditional-approaches-fail">2.2 Where traditional approaches fail</a></li>
+<li><a href="#23-our-proposed-solution">2.3 Our proposed solution</a></li>
+<li><a href="#24-non-technical-elevator-pitch">2.4 Non-technical elevator pitch</a></li>
+<li><a href="#25-mvp-vs-later-high-level">2.5 MVP vs later (high level)</a></li>
+</ul>
+</li>
+<li><a href="#3-users-and-their-responsibilities">3. Users and Their Responsibilities</a><ul>
+<li><a href="#31-customer-mobile-web">3.1 Customer (mobile web)</a></li>
+<li><a href="#32-staff-counter-operator">3.2 Staff / counter operator</a></li>
+<li><a href="#33-tv-display">3.3 TV display</a></li>
+<li><a href="#34-business-administrator">3.4 Business administrator</a></li>
+<li><a href="#35-how-interfaces-fit-together">3.5 How interfaces fit together</a></li>
+</ul>
+</li>
+<li><a href="#4-complete-end-to-end-system-workflow">4. Complete End-to-End System Workflow</a><ul>
+<li><a href="#41-two-qr-types-critical-design-decision">4.1 Two QR types (critical design decision)</a></li>
+<li><a href="#42-enrollment-channels-one-backend-multiple-adapters">4.2 Enrollment channels (one backend, multiple adapters)</a></li>
+<li><a href="#43-happy-path-customer-lifecycle">4.3 Happy path (customer lifecycle)</a></li>
+<li><a href="#44-alternative-scenarios">4.4 Alternative scenarios</a></li>
+<li><a href="#45-per-role-workflow-summary">4.5 Per-role workflow summary</a></li>
+</ul>
+</li>
+<li><a href="#5-complete-system-architecture">5. Complete System Architecture</a><ul>
+<li><a href="#51-high-level-architecture">5.1 High-level architecture</a></li>
+<li><a href="#52-component-responsibilities">5.2 Component responsibilities</a></li>
+<li><a href="#53-staff-action-event-propagation">5.3 Staff action → event propagation</a></li>
+<li><a href="#54-real-time-update-flow">5.4 Real-time update flow</a></li>
+<li><a href="#55-web-push-flow">5.5 Web push flow</a></li>
+<li><a href="#56-postgres-redis-consistency">5.6 Postgres ↔ Redis consistency</a></li>
+<li><a href="#57-kafka-outbox-flow">5.7 Kafka + outbox flow</a></li>
+</ul>
+</li>
+<li><a href="#6-detailed-technology-breakdown">6. Detailed Technology Breakdown</a><ul>
+<li><a href="#61-spring-boot-3-java-21">6.1 Spring Boot 3 + Java 21</a></li>
+<li><a href="#62-postgresql-jpa-flyway">6.2 PostgreSQL + JPA + Flyway</a></li>
+<li><a href="#63-redis">6.3 Redis</a></li>
+<li><a href="#64-kafka-spring-kafka-outbox">6.4 Kafka + Spring Kafka + Outbox</a></li>
+<li><a href="#65-sse">6.5 SSE</a></li>
+<li><a href="#66-react-or-nextjs-tailwind">6.6 React or Next.js + Tailwind</a></li>
+<li><a href="#67-web-push-service-worker-vapid">6.7 Web Push + Service Worker + VAPID</a></li>
+<li><a href="#68-qr-claim-signing">6.8 QR + claim signing</a></li>
+<li><a href="#69-security-cors">6.9 Security + CORS</a></li>
+<li><a href="#610-docker-compose">6.10 Docker Compose</a></li>
+</ul>
+</li>
+<li><a href="#7-important-engineering-problems-and-their-solutions">7. Important Engineering Problems and Their Solutions</a><ul>
+<li><a href="#a-concurrency-two-counters-one-next">A. Concurrency — two counters, one “next”</a></li>
+<li><a href="#b-priority-future-document-for-interviews">B. Priority (future — document for interviews)</a></li>
+<li><a href="#c-no-show-handling">C. No-show handling</a></li>
+<li><a href="#d-live-position-without-polling">D. Live position without polling</a></li>
+<li><a href="#e-duplicate-notifications">E. Duplicate notifications</a></li>
+<li><a href="#f-redis-failure">F. Redis failure</a></li>
+<li><a href="#g-wait-time-estimation">G. Wait-time estimation</a></li>
+<li><a href="#h-abuse-and-edge-cases">H. Abuse and edge cases</a></li>
+</ul>
+</li>
+<li><a href="#8-database-and-data-flow">8. Database and Data Flow</a><ul>
+<li><a href="#81-proposed-core-tables">8.1 Proposed core tables</a></li>
+<li><a href="#811-indexes-and-constraints-required">8.1.1 Indexes and constraints (required)</a></li>
+<li><a href="#812-claim-qr-verification-model">8.1.2 Claim QR verification model</a></li>
+<li><a href="#82-data-categories">8.2 Data categories</a></li>
+<li><a href="#83-token-status-see-section-9">8.3 Token status (see Section 9)</a></li>
+</ul>
+</li>
+<li><a href="#9-token-lifecycle-and-state-management">9. Token Lifecycle and State Management</a><ul>
+<li><a href="#91-states">9.1 States</a></li>
+<li><a href="#92-state-diagram">9.2 State diagram</a></li>
+<li><a href="#93-invalid-transitions-api-must-reject">9.3 Invalid transitions (API must reject)</a></li>
+</ul>
+</li>
+<li><a href="#10-architectural-trade-offs-and-sde-1-interview-preparation">10. Architectural Trade-offs and SDE-1 Interview Preparation</a></li>
+<li><a href="#11-scalability-reliability-and-failure-scenarios">11. Scalability, Reliability and Failure Scenarios</a></li>
+<li><a href="#12-security-and-reliability-considerations">12. Security and Reliability Considerations</a><ul>
+<li><a href="#authentication-vs-authorization">Authentication vs authorization</a></li>
+<li><a href="#topics">Topics</a></li>
+</ul>
+</li>
+<li><a href="#13-mvp-vs-future-scope">13. MVP vs Future Scope</a><ul>
+<li><a href="#current-mvp-build-target">Current MVP (build target)</a></li>
+<li><a href="#future">Future</a></li>
+</ul>
+</li>
+<li><a href="#14-glossary-of-technical-terms">14. Glossary of Technical Terms</a></li>
+<li><a href="#15-final-project-summary">15. Final Project Summary</a><ul>
+<li><a href="#151-one-minute-interview-pitch">15.1 One-minute interview pitch</a></li>
+<li><a href="#152-three-minute-pitch">15.2 Three-minute pitch</a></li>
+<li><a href="#153-architecture-in-one-paragraph">15.3 Architecture in one paragraph</a></li>
+<li><a href="#154-twenty-key-decisions">15.4 Twenty key decisions</a></li>
+<li><a href="#155-thirty-likely-interview-questions-with-brief-answers">15.5 Thirty likely interview questions (with brief answers)</a></li>
+<li><a href="#156-cross-questions-and-follow-ups">15.6 Cross-questions and follow-ups</a></li>
+</ul>
+</li>
+<li><a href="#appendix-a-design-decisions-from-team-discussions">Appendix A — Design decisions from team discussions</a></li>
+<li><a href="#appendix-b-suggested-build-phases">Appendix B — Suggested build phases</a></li>
+</ul>
+</li>
+</ul>
+</div>
+</div>
+    </nav>
+    <div class="content-wrap">
+      
+    <aside id="learn-panel" class="learn-panel">
+      <h2>Technologies to learn (interview focus)</h2>
+      <p class="learn-intro">Locked stack for this project. Master what each does <em>in our queue system</em> (see Section 1 &amp; 6).</p>
+      <div class="learn-row"><strong>Backend</strong><div><span class="tech-chip">Java 21</span><span class="tech-chip">Spring Boot 3</span><span class="tech-chip">Spring Data JPA</span><span class="tech-chip">Spring Kafka</span><span class="tech-chip">Spring Security</span><span class="tech-chip">SseEmitter</span></div></div><div class="learn-row"><strong>Database</strong><div><span class="tech-chip">PostgreSQL</span><span class="tech-chip">Flyway</span><span class="tech-chip">JPA</span><span class="tech-chip">Transactions</span><span class="tech-chip">SKIP LOCKED</span><span class="tech-chip">Outbox Pattern</span></div></div><div class="learn-row"><strong>Cache & messaging</strong><div><span class="tech-chip">Redis</span><span class="tech-chip">Lettuce</span><span class="tech-chip">Pub/Sub</span><span class="tech-chip">Sorted Sets</span><span class="tech-chip">Kafka</span><span class="tech-chip">Consumers</span></div></div><div class="learn-row"><strong>Real-time & UI</strong><div><span class="tech-chip">SSE</span><span class="tech-chip">REST</span><span class="tech-chip">React</span><span class="tech-chip">Next.js</span><span class="tech-chip">Tailwind CSS</span><span class="tech-chip">PWA</span></div></div><div class="learn-row"><strong>Notifications & security</strong><div><span class="tech-chip">Web Push</span><span class="tech-chip">Service Worker</span><span class="tech-chip">VAPID</span><span class="tech-chip">HMAC</span><span class="tech-chip">CORS</span><span class="tech-chip">Bean Validation</span></div></div><div class="learn-row"><strong>Infra & tools</strong><div><span class="tech-chip">Docker</span><span class="tech-chip">Docker Compose</span><span class="tech-chip">QR</span></div></div>
+      <div class="learn-deferred"><strong>Deferred / not in learning path now:</strong> <span class="deferred-chip">ShedLock</span><span class="deferred-chip">Prometheus</span><span class="deferred-chip">Grafana</span><span class="deferred-chip">SMS</span><span class="deferred-chip">WhatsApp</span><span class="deferred-chip">Telegram</span></div>
+    </aside>
+    
+      <p class="legend">
+        Highlights: <span class="tech">blue</span> = technology/tool to learn ·
+        <span class="concept">amber</span> = concept term
+      </p>
+      <article class="doc-body">
+        <h1 id="digital-queue-and-token-management-system-complete-project-documentation">Digital Queue and Token Management System — Complete Project Documentation</h1>
+<p><strong>Version:</strong> 1.1 (design + learning reference)<br />
+<strong>Audience:</strong> SDE-1 interview preparation; beginner-friendly backend and system design<br />
+<strong>Status:</strong> This document describes the <strong>proposed system design</strong> and <strong>agreed decisions</strong>. Unless explicitly marked as implemented, features are <strong>planned</strong>, not shipped.<br />
+<strong>v1.1:</strong> Incorporates design-review fixes (customer access secret, notifier ordering, claim/no-show consistency, schema, <span class="tech">SSE</span> ops, <span class="tech">outbox</span> relay locking).</p>
+<hr />
+<h2 id="document-map">Document map</h2>
+<table>
+<thead>
+<tr>
+<th>Section</th>
+<th>Topic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#1-finalised-technology-stack-locked">1</a></td>
+<td>Locked technology stack</td>
+</tr>
+<tr>
+<td><a href="#2-business-problem-and-project-overview">2</a></td>
+<td>Business problem and overview</td>
+</tr>
+<tr>
+<td><a href="#3-users-and-their-responsibilities">3</a></td>
+<td>Users and responsibilities</td>
+</tr>
+<tr>
+<td><a href="#4-complete-end-to-end-system-workflow">4</a></td>
+<td>End-to-end workflows</td>
+</tr>
+<tr>
+<td><a href="#5-complete-system-architecture">5</a></td>
+<td>System architecture</td>
+</tr>
+<tr>
+<td><a href="#6-detailed-technology-breakdown">6</a></td>
+<td>Technology breakdown</td>
+</tr>
+<tr>
+<td><a href="#7-important-engineering-problems-and-their-solutions">7</a></td>
+<td>Engineering problems</td>
+</tr>
+<tr>
+<td><a href="#8-database-and-data-flow">8</a></td>
+<td>Database and data flow</td>
+</tr>
+<tr>
+<td><a href="#9-token-lifecycle-and-state-management">9</a></td>
+<td>Token lifecycle</td>
+</tr>
+<tr>
+<td><a href="#10-architectural-trade-offs-and-sde-1-interview-preparation">10</a></td>
+<td>Trade-offs</td>
+</tr>
+<tr>
+<td><a href="#11-scalability-reliability-and-failure-scenarios">11</a></td>
+<td>Scalability and failures</td>
+</tr>
+<tr>
+<td><a href="#12-security-and-reliability-considerations">12</a></td>
+<td>Security</td>
+</tr>
+<tr>
+<td><a href="#13-<span class="concept">mvp</span>-vs-future-scope">13</a></td>
+<td><span class="concept">MVP</span> vs future</td>
+</tr>
+<tr>
+<td><a href="#14-glossary-of-technical-terms">14</a></td>
+<td>Glossary</td>
+</tr>
+<tr>
+<td><a href="#15-final-project-summary">15</a></td>
+<td>Interview summary &amp; Q&amp;A</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="1-finalised-technology-stack-locked">1. Finalised Technology Stack (LOCKED)</h2>
+<p>This is the <strong>authoritative</strong> stack for this project. Earlier versions of the write-up may mention tools we are <strong>not</strong> using in the first learning path (e.g. ShedLock, Prometheus, Grafana).</p>
+<pre><code>Spring Boot 3 + Java 21
+  JPA · PostgreSQL · Flyway
+  Redis (Lettuce — Spring Boot default)
+  Kafka · Spring Kafka · Outbox Pattern
+  SSE (SseEmitter)
+React or Next.js · Tailwind CSS
+Docker · Docker Compose
+Web Push (Service Worker + VAPID)
+QR generation · Claim signing (HMAC / signed tokens)
+Spring Security · CORS · Bean Validation
+</code></pre>
+<h3 id="stack-at-a-glance">Stack at a glance</h3>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Technology</th>
+<th>Role in this project</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>API</td>
+<td><span class="tech"><span class="tech">Spring Boot</span> 3</span>, <span class="tech">Java 21</span></td>
+<td>HTTP API, business rules, scheduling, <span class="tech">SSE</span> endpoints</td>
+</tr>
+<tr>
+<td>Persistence</td>
+<td><span class="tech">PostgreSQL</span>, <span class="tech">Spring Data <span class="tech">JPA</span></span>, <span class="tech">Flyway</span></td>
+<td><span class="concept">Source of truth</span>; schema migrations</td>
+</tr>
+<tr>
+<td>Cache / live view</td>
+<td><span class="tech">Redis</span></td>
+<td>Ordered queue <span class="concept">projection</span>, <span class="tech"><span class="tech">pub/sub</span></span>, timers, notification dedup</td>
+</tr>
+<tr>
+<td>Events</td>
+<td><span class="tech">Kafka</span>, <span class="tech">Spring <span class="tech">Kafka</span></span>, <span class="tech">Outbox</span></td>
+<td>Async fan-out after commits</td>
+</tr>
+<tr>
+<td>Real-time to browsers</td>
+<td><span class="tech">SSE</span></td>
+<td>Push queue updates to customer/TV clients</td>
+</tr>
+<tr>
+<td>UI</td>
+<td><span class="tech">React</span> or <span class="tech">Next.js</span>, <span class="tech">Tailwind</span></td>
+<td>Customer <span class="tech">PWA</span>, staff console, TV, admin</td>
+</tr>
+<tr>
+<td>Alerts</td>
+<td><span class="tech">Web Push</span> (SW + <span class="tech">VAPID</span>)</td>
+<td>“~3 away”, called-to-counter (<span class="concept">MVP</span> notification channel)</td>
+</tr>
+<tr>
+<td>Verification</td>
+<td><span class="tech">QR</span> libs + claim signing</td>
+<td>Entrance join <span class="tech">QR</span>; personal claim <span class="tech">QR</span> at counter</td>
+</tr>
+<tr>
+<td>Cross-cutting</td>
+<td><span class="tech">Spring Security</span>, <span class="tech">CORS</span></td>
+<td>Staff/admin auth; browser ↔ API</td>
+</tr>
+<tr>
+<td>Local infra</td>
+<td><span class="tech"><span class="tech">Docker</span> Compose</span></td>
+<td><span class="tech">Postgres</span>, <span class="tech">Redis</span>, <span class="tech">Kafka</span>, app containers</td>
+</tr>
+</tbody>
+</table>
+<h3 id="explicitly-optional-or-deferred-not-in-locked-<span class="concept">mvp</span>-learning-path">Explicitly optional or deferred (not in locked <span class="concept">MVP</span> learning path)</h3>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ShedLock</td>
+<td>Skipped for now; single API instance or accept duplicate cron until scale</td>
+</tr>
+<tr>
+<td>Prometheus, Grafana</td>
+<td>Skipped for now; ops dashboards later</td>
+</tr>
+<tr>
+<td>SMS, WhatsApp, Telegram</td>
+<td>Future notification channels</td>
+</tr>
+<tr>
+<td>ShedLock alternative</td>
+<td>Run one scheduled worker or idempotent jobs only</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="2-business-problem-and-project-overview">2. Business Problem and Project Overview</h2>
+<h3 id="21-the-real-world-problem">2.1 The real-world problem</h3>
+<p>Walk-in businesses—clinics, salons, restaurants, college counters, government offices—often manage waiting using:</p>
+<ul>
+<li><strong>Paper tokens</strong> or handwritten lists  </li>
+<li><strong>Staff shouting names</strong>  </li>
+<li><strong>In-room digital displays</strong> showing the current turn number  </li>
+</ul>
+<p>The last case is important: a TV that shows “Now serving 42” <strong>still requires the customer to stay in the waiting area</strong> to see updates and hear their number. Leaving means missed turns, anxiety, and wasted time standing in crowded rooms.</p>
+<p><strong>Core business problem:</strong> Customers are forced to <strong>wait on-site with poor visibility and mobility</strong>, while businesses struggle with fair ordering, multiple counters, no-shows, and unhappy waiting rooms.</p>
+<h3 id="22-where-traditional-approaches-fail">2.2 Where traditional approaches fail</h3>
+<table>
+<thead>
+<tr>
+<th>Approach</th>
+<th>Failure mode</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Physical line</td>
+<td>Crowding, line-cutting disputes, no ETA</td>
+</tr>
+<tr>
+<td>Paper token</td>
+<td>Must stay nearby; easy to lose slip; no remote alert</td>
+</tr>
+<tr>
+<td>Name on list</td>
+<td>Privacy; confusion when names duplicate</td>
+</tr>
+<tr>
+<td>TV turn number only</td>
+<td><strong>Broadcast, not personal</strong>; no pocket alert; must stay in room</td>
+</tr>
+<tr>
+<td>Verbal call</td>
+<td>Noise; language; people miss calls</td>
+</tr>
+</tbody>
+</table>
+<h3 id="23-our-proposed-solution">2.3 Our proposed solution</h3>
+<p>A <strong>digital queue and token system</strong>:</p>
+<ol>
+<li>Customer <strong>joins</strong> via <strong>entrance <span class="tech">QR</span></strong> (mobile web, no app install)—or via <strong>staff/POS enrollment</strong> (same backend).  </li>
+<li>Receives a <strong>token</strong> (e.g. <strong>A-042</strong>) and <strong>live position</strong> + <strong>wait-time range</strong> on their phone.  </li>
+<li>Can <strong>wait elsewhere</strong>; phone updates in real time; <strong><span class="tech">web push</span></strong> when near the front.  </li>
+<li>Staff <strong>call next</strong> from a console; <strong>TV</strong> shows and can announce service.  </li>
+<li>At counter, customer shows <strong>personal claim <span class="tech">QR</span></strong>; staff <strong>verify</strong> then mark <strong>served</strong>.  </li>
+<li><strong>No-show policy</strong> keeps the line moving if someone does not arrive after being called.</li>
+</ol>
+<p><strong>Value to customers:</strong> Productive wait time, clarity, alerts, less crowding.<br />
+<strong>Value to businesses:</strong> Fair <span class="concept">FIFO</span> (<span class="concept">MVP</span>), fewer chaotic waiting rooms, data path for analytics later, professional experience.</p>
+<h3 id="24-non-technical-elevator-pitch">2.4 Non-technical elevator pitch</h3>
+<p><em>"Instead of making everyone sit in a waiting room watching a screen, we give each person a digital ticket on their phone. They scan a code at the door, see how long they'll wait, get a ping when it's almost their turn, and show a <span class="tech">QR</span> at the counter so staff know it's really them."</em></p>
+<h3 id="25-<span class="concept">mvp</span>-vs-later-high-level">2.5 <span class="concept">MVP</span> vs later (high level)</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><span class="concept">MVP</span> (initial system)</th>
+<th>Future</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tenancy</td>
+<td>One business</td>
+<td>Multi-tenant platform</td>
+</tr>
+<tr>
+<td>Queues</td>
+<td>One queue per business</td>
+<td>Multiple services (registration → doctor → pharmacy)</td>
+</tr>
+<tr>
+<td>Join</td>
+<td>Entrance <span class="tech">QR</span> + name/phone; staff enroll</td>
+<td>POS/kiosk auto-enroll for food</td>
+</tr>
+<tr>
+<td>Ordering</td>
+<td><span class="concept">FIFO</span> by join time</td>
+<td>Priority boosts (seniors, emergency)</td>
+</tr>
+<tr>
+<td>Notifications</td>
+<td><span class="tech">Web push</span></td>
+<td>SMS, WhatsApp, voice regional</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>Claim <span class="tech">QR</span> + rate limits + staff auth</td>
+<td>Rotating entrance <span class="tech">QR</span>, OTP</td>
+</tr>
+<tr>
+<td>Analytics</td>
+<td>Basic setup</td>
+<td>Peak hours, no-show trends</td>
+</tr>
+<tr>
+<td>Integrations</td>
+<td>—</td>
+<td>Appointments + walk-ins</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-users-and-their-responsibilities">3. Users and Their Responsibilities</h2>
+<p>Four <strong>clients</strong> (web UIs) talk to <strong>one backend API</strong>. Clients never talk to each other directly.</p>
+<h3 id="31-customer-mobile-web">3.1 Customer (mobile web)</h3>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Sees</strong></td>
+<td>Token, people ahead, wait range, counter when called, <strong>claim <span class="tech">QR</span></strong> when CALLED</td>
+</tr>
+<tr>
+<td><strong>Actions</strong></td>
+<td>Join (details), cancel while WAITING, optional enable push</td>
+</tr>
+<tr>
+<td><strong>Receives</strong></td>
+<td><span class="tech">SSE</span> live updates; <span class="tech">web push</span> near front / when called</td>
+</tr>
+<tr>
+<td><strong>Backend</strong></td>
+<td><span class="tech">REST</span>: enroll (returns <strong>customer access secret</strong>), status, cancel, push subscription; <span class="tech">SSE</span> stream — all customer routes require the secret (header or query), not token id alone</td>
+</tr>
+</tbody>
+</table>
+<p>After <strong>enroll</strong>, server returns token id + <strong>one-time access secret</strong> (store only <strong>hash</strong> in DB); browser keeps secret locally and sends it on every customer API/<span class="tech">SSE</span> call. <strong>Initial position</strong> is computed from <strong><span class="tech">Postgres</span></strong> (<code>COUNT</code> WAITING with lower <code>sort_score</code>), not <span class="tech">Redis</span>, so the join response is correct before the projector runs.</p>
+<h3 id="32-staff-counter-operator">3.2 Staff / counter operator</h3>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Sees</strong></td>
+<td>Queue list, next token, assigned counter, verify status</td>
+</tr>
+<tr>
+<td><strong>Actions</strong></td>
+<td>Call next, recall, transfer counter, scan claim, served, no-show, pause queue</td>
+</tr>
+<tr>
+<td><strong>Backend</strong></td>
+<td>Authenticated <span class="tech">REST</span> + <strong><span class="tech">SSE</span> for live queue list</strong> (new joins appear without refresh); <span class="tech"><span class="concept">idempotency</span></span> keys on mutating actions; <strong>manual verify</strong> with reason when customer cannot show <span class="tech">QR</span></td>
+</tr>
+</tbody>
+</table>
+<h3 id="33-tv-display">3.3 TV display</h3>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Sees</strong></td>
+<td>Now serving + counter (read-only, large type)</td>
+</tr>
+<tr>
+<td><strong>Actions</strong></td>
+<td>None (passive)</td>
+</tr>
+<tr>
+<td><strong>Backend</strong></td>
+<td><span class="tech">SSE</span> with <strong>display key</strong> in URL (public but unguessable per queue/TV); no write access</td>
+</tr>
+</tbody>
+</table>
+<p>Voice announcements (Hindi/English) are <strong>future</strong>; <span class="concept">MVP</span> is visual TV page.</p>
+<h3 id="34-business-administrator">3.4 Business administrator</h3>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Sees</strong></td>
+<td>Queue/counter setup, business settings</td>
+</tr>
+<tr>
+<td><strong>Actions</strong></td>
+<td>Create queue, counters, generate entrance <span class="tech">QR</span>, hours (proposed)</td>
+</tr>
+<tr>
+<td><strong>Backend</strong></td>
+<td>Authenticated admin APIs</td>
+</tr>
+</tbody>
+</table>
+<p>Heavy analytics dashboard is <strong>future</strong>.</p>
+<h3 id="35-how-interfaces-fit-together">3.5 How interfaces fit together</h3>
+<div class="mermaid">
+flowchart LR
+  subgraph clients [Web clients]
+    C[Customer PWA]
+    S[Staff console]
+    T[TV display]
+    A[Admin]
+  end
+  API[Spring Boot API]
+  C --> API
+  S --> API
+  T --> API
+  A --> API
+</div>
+
+<p>All <strong>writes</strong> (call next, enroll) go through the API. <strong>Live reads</strong> use <span class="tech">SSE</span> where possible.</p>
+<hr />
+<h2 id="4-complete-end-to-end-system-workflow">4. Complete End-to-End System Workflow</h2>
+<h3 id="41-two-<span class="tech">qr</span>-types-critical-design-decision">4.1 Two <span class="tech">QR</span> types (critical design decision)</h3>
+<table>
+<thead>
+<tr>
+<th><span class="tech">QR</span></th>
+<th>Purpose</th>
+<th>Location</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Entrance / join <span class="tech">QR</span></strong></td>
+<td>Open join page for <strong>this queue</strong></td>
+<td>Poster at door</td>
+<td>Before token exists</td>
+</tr>
+<tr>
+<td><strong>Personal / claim <span class="tech">QR</span></strong></td>
+<td>Prove <strong>this phone = this token</strong> at desk</td>
+<td>Customer status page</td>
+<td>When status is <strong>CALLED</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="42-enrollment-channels-one-backend-multiple-adapters">4.2 Enrollment channels (one backend, multiple adapters)</h3>
+<p><strong>Principle:</strong> <em>Register once → token issued automatically.</em></p>
+<table>
+<thead>
+<tr>
+<th>Channel</th>
+<th><span class="concept">MVP</span></th>
+<th>Flow</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Customer scans entrance <span class="tech">QR</span></td>
+<td>Yes</td>
+<td>Name + phone → <code>enroll</code> → A-042</td>
+</tr>
+<tr>
+<td>Staff “add walk-in”</td>
+<td>Proposed for pilot</td>
+<td>Desk enrolls → token + <strong>printed slip</strong> or <strong>join link</strong> (SMS is <strong>future</strong>, not <span class="concept">MVP</span>)</td>
+</tr>
+<tr>
+<td>POS / kiosk</td>
+<td>Future</td>
+<td>Order placed → API <code>enroll</code> with order id</td>
+</tr>
+</tbody>
+</table>
+<h3 id="43-happy-path-customer-lifecycle">4.3 Happy path (customer lifecycle)</h3>
+<ol>
+<li><strong>Setup (once):</strong> Admin creates business, queue, counters; prints <strong>entrance <span class="tech">QR</span></strong>; opens staff console and TV URL.  </li>
+<li><strong>Scan:</strong> Customer scans entrance <span class="tech">QR</span> → mobile web loads (queue id in URL).  </li>
+<li><strong>Join:</strong> Customer submits name + phone → API validates (rate limit; DB <strong>partial unique</strong> on active phone per queue) → <span class="tech">Postgres</span> inserts token <strong>WAITING</strong>, <strong>customer_access_secret_hash</strong>, <span class="tech">outbox</span> row → <span class="concept">transaction</span> commits.  </li>
+<li><strong>Response:</strong> Returns A-042, <strong>access secret</strong>, position N and ETA range computed <strong>from <span class="tech">Postgres</span></strong> (not <span class="tech">Redis</span>); <span class="tech">SSE</span> opens with secret.  </li>
+<li><strong>Wait elsewhere:</strong> Projector consumer updates <span class="tech">Redis</span> <span class="tech">ZSET</span> + increments <strong>queue_version</strong>; <span class="tech"><span class="tech">pub/sub</span></span> wake; API nodes push <span class="tech">SSE</span>. Each node tracks last seen version and <strong>resyncs</strong> if it detects a gap (<span class="tech"><span class="tech">pub/sub</span></span> is not durable).  </li>
+<li><strong>Near front:</strong> <strong>After</strong> projector updates <span class="tech">Redis</span>, it runs (or triggers) <strong>notification check</strong> on fresh data—or notifier reads <strong><span class="tech">Postgres</span></strong> for position. Then <code>SET notified:{token}:3 NX</code> → <span class="tech">web push</span> (Android); <strong>iOS:</strong> rely on open tab (<span class="tech">SSE</span> + optional sound/vibration) or <strong>Add to Home Screen</strong>; SMS later.  </li>
+<li><strong>Call next:</strong> Staff → <code>call next</code> + <span class="tech"><span class="concept">idempotency</span></span> key → one <span class="concept">transaction</span>: <code>SKIP LOCKED</code> → <strong>CALLED</strong>, insert <strong>active CLAIM</strong> row (<code>claim_id</code>, <code>secret_hash</code>, <code>expires_at</code> ≥ no-show window), <span class="tech">outbox</span> → response to staff. <strong>Claim <span class="tech">QR</span> is created here</strong>, not in a later consumer.  </li>
+<li><strong>Fan-out:</strong> Projector updates <span class="tech">Redis</span>, no-show <span class="tech">ZSET</span> deadline (<code>called_at + grace</code>), revokes prior claims on recall/transfer via DB, <span class="tech">SSE</span>/TV updates. <span class="tech">QR</span> encodes <strong><code>claim_id</code> + <span class="tech">HMAC</span></strong>; verify checks active claim row + signature.  </li>
+<li><strong>Customer arrives:</strong> Scan claim <span class="tech">QR</span> <strong>or</strong> staff <strong>manual verify</strong> (audit log + reason) → sets <strong><code>verified_at</code></strong>, clears no-show timer → <strong>Served</strong> allowed.  </li>
+<li><strong>Served:</strong> <code>served_at</code> set; status <strong>SERVED</strong>; claim marked inactive; queue shifts; <span class="tech">SSE</span> to others.</li>
+</ol>
+<h3 id="44-alternative-scenarios">4.4 Alternative scenarios</h3>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Trigger</th>
+<th>Behaviour (design)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Cancel</strong></td>
+<td>Customer</td>
+<td>WAITING → CANCELLED; remove from <span class="tech">Redis</span> queue</td>
+</tr>
+<tr>
+<td><strong>Recall</strong></td>
+<td>Staff</td>
+<td><strong>CALLED → CALLED</strong>; revoke old claim, new claim + <span class="tech">QR</span>; <strong>reset no-show timer</strong></td>
+</tr>
+<tr>
+<td><strong>Transfer</strong></td>
+<td>Staff</td>
+<td><strong>CALLED → CALLED</strong>; new counter + new claim; reset timer</td>
+</tr>
+<tr>
+<td><strong>Pause</strong></td>
+<td>Staff</td>
+<td>Stop call next; freeze ETA (proposed)</td>
+</tr>
+<tr>
+<td><strong>No-show</strong></td>
+<td>System timer</td>
+<td>CALLED, no verify within ~3 min → 1st: requeue slightly back; 2nd: NO_SHOW</td>
+</tr>
+<tr>
+<td><strong>Queue close / EOD</strong></td>
+<td>Admin or schedule</td>
+<td>No new joins; open <strong>WAITING</strong>/<strong>CALLED</strong> tokens → <strong>EXPIRED</strong>; next day new <code>service_date</code> + seq from A-001</td>
+</tr>
+<tr>
+<td><strong>Multiple counters</strong></td>
+<td>Staff</td>
+<td>Same queue; concurrent <code>call next</code> uses <span class="tech">SKIP LOCKED</span></td>
+</tr>
+</tbody>
+</table>
+<h3 id="45-per-role-workflow-summary">4.5 Per-role workflow summary</h3>
+<p><strong>Customer:</strong> Scan → enroll → <span class="tech">SSE</span> wait → push alert → CALLED + claim <span class="tech">QR</span> → counter → done.<br />
+<strong>Staff:</strong> Call next → await scan → served / no-show / recall.<br />
+<strong>TV:</strong> Subscribe to “now serving” updates only.<br />
+<strong>Admin:</strong> Configure queue, counters, entrance <span class="tech">QR</span>.</p>
+<hr />
+<h2 id="5-complete-system-architecture">5. Complete System Architecture</h2>
+<h3 id="51-high-level-architecture">5.1 High-level architecture</h3>
+<div class="mermaid">
+flowchart TB
+  subgraph clients [Clients]
+    CW[Customer Web]
+    SW[Staff Web]
+    TW[TV Web]
+    AW[Admin Web]
+  end
+
+  subgraph app [Application tier]
+    API1[API Instance]
+    API2[API Instance optional]
+  end
+
+  PG[(PostgreSQL)]
+  RD[(Redis)]
+  KF[Kafka]
+
+  CW -->|REST + SSE| API1
+  SW -->|REST + SSE| API1
+  TW -->|SSE| API1
+  AW -->|REST| API1
+  CW -->|REST + SSE| API2
+
+  API1 --> PG
+  API1 --> RD
+  API1 -->|outbox relay| KF
+
+  KF --> C1[Projector Consumer]
+  C1 --> RD
+  C1 -->|notify check after Redis update| PUSH[Web Push]
+  C1 -->|pub/sub + queue_version| API1
+  C1 -->|pub/sub + queue_version| API2
+</div>
+
+<p><strong>Golden rule:</strong> <span class="tech">PostgreSQL</span> is <strong><span class="concept">source of truth</span></strong>. <span class="tech">Redis</span> is a <strong>rebuildable <span class="concept">projection</span></strong>. <span class="tech">Kafka</span> carries <strong>events after commit</strong> (via <span class="tech">outbox</span>).</p>
+<h3 id="52-component-responsibilities">5.2 Component responsibilities</h3>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>API (<span class="tech">Spring Boot</span>)</strong></td>
+<td><span class="tech">REST</span>, validation, auth, <span class="tech">SSE</span> (+ heartbeat), <span class="tech">transactions</span>, <span class="tech">outbox</span> relay with <strong><span class="tech">Postgres</span> advisory lock</strong> or <strong><span class="tech">SKIP LOCKED</span></strong> on <span class="tech">outbox</span> rows</td>
+</tr>
+<tr>
+<td><strong><span class="tech">PostgreSQL</span></strong></td>
+<td><span class="concept">Source of truth</span>; staff users; <span class="tech"><span class="concept">idempotency</span></span> keys; tokens, claims, <span class="tech">outbox</span>, audit</td>
+</tr>
+<tr>
+<td><strong><span class="tech">Redis</span></strong></td>
+<td><span class="tech">ZSET</span> queue order, <strong>queue_version</strong>, <span class="tech"><span class="tech">pub/sub</span></span> wake (non-durable), no-show <span class="tech">ZSET</span>, notify dedup</td>
+</tr>
+<tr>
+<td><strong><span class="tech">Kafka</span></strong></td>
+<td>Durable event log keyed by queue id</td>
+</tr>
+<tr>
+<td><strong>Projector consumer</strong></td>
+<td>Apply events to <span class="tech">Redis</span>; <strong>then</strong> evaluate push rules on fresh <span class="concept">projection</span> (or query <span class="tech">Postgres</span>); <span class="tech"><span class="tech">pub/sub</span></span> + bump version</td>
+</tr>
+<tr>
+<td><strong>Frontends</strong></td>
+<td>Customer <span class="tech">PWA</span> (access secret); staff + TV <span class="tech">SSE</span>; <span class="tech">service worker</span> for push where supported</td>
+</tr>
+</tbody>
+</table>
+<h3 id="53-staff-action-event-propagation">5.3 Staff action → event propagation</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant Staff
+    participant Backend
+    participant Postgres
+    participant OutboxRelay
+    participant Kafka
+    participant Projector
+    participant Redis
+    participant Customer
+
+    Staff->>Backend: Call next
+    Backend->>Postgres: CALLED plus claim row and outbox in one transaction
+    Backend-->>Staff: Return token id
+    OutboxRelay->>Postgres: Poll outbox
+    OutboxRelay->>Kafka: Publish TokenCalled
+    Kafka->>Projector: Consume event
+    Projector->>Redis: Update projection and queue version
+    Projector->>Redis: Run notify check on fresh state
+    Redis->>Backend: Pub sub wake
+    Backend->>Customer: SSE live update with heartbeat
+</div>
+
+<h3 id="54-real-time-update-flow">5.4 Real-time update flow</h3>
+<ol>
+<li>Queue state changes (event).  </li>
+<li>Projector updates <span class="tech">Redis</span> sorted set + increments <strong><code>queue_version</code></strong> for that queue.  </li>
+<li><span class="tech">Redis</span> <code>PUBLISH queue:{id}</code> (wake only — <strong>not durable</strong>).  </li>
+<li>Each API instance compares version to last seen; on gap or reconnect, <strong>full resync</strong> from <span class="tech">Redis</span> or <span class="tech">Postgres</span>.  </li>
+<li>Pushes to local <strong>customer</strong>, <strong>staff</strong>, and <strong>TV</strong> <span class="tech">SSE</span> clients.  </li>
+<li><strong>Production <span class="tech">SSE</span>:</strong> comment heartbeat every <strong>15–30s</strong>; disable reverse-proxy buffering (<code>X-Accel-Buffering: no</code>).</li>
+</ol>
+<p><strong>Why not poll?</strong> Hundreds of phones polling every second wastes battery and CPU. <strong><span class="tech">SSE</span></strong> gives one-way server push over HTTP with auto-reconnect.</p>
+<h3 id="55-web-push-flow">5.5 <span class="tech">Web push</span> flow</h3>
+<ol>
+<li>Customer grants permission; <span class="tech">service worker</span> registered (where supported).  </li>
+<li>Browser push subscription sent to API; stored in <strong><code>push_subscription</code></strong> (linked to token).  </li>
+<li><strong>After projector</strong> updates <span class="tech">Redis</span>, notification rules run (“position ≤ 3”, “CALLED”); <span class="tech">Redis</span> <code>SET notified:… NX</code> dedupes.  </li>
+<li>Server sends via <strong><span class="tech">VAPID</span></strong> + web-push library.  </li>
+</ol>
+<p><strong>Platform limits (<span class="concept">MVP</span> honesty):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Android Chrome</strong></td>
+<td><span class="tech">Web push</span> works well from <span class="tech">QR</span>-opened page (with permission).</td>
+</tr>
+<tr>
+<td><strong>iOS Safari</strong></td>
+<td><span class="tech">Web push</span> only for <strong>Add to Home Screen</strong> PWAs — not for a one-off <span class="tech">QR</span> tab. <span class="concept">MVP</span>: <strong>keep tab open</strong> (<span class="tech">SSE</span> + optional sound/vibration on update), or prompt Add to Home Screen.</td>
+</tr>
+<tr>
+<td><strong>Reliable pocket alert on iOS</strong></td>
+<td><strong>SMS</strong> (future paid channel).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="56-<span class="tech">postgres</span>-<span class="tech">redis</span>-consistency">5.6 <span class="tech">Postgres</span> ↔ <span class="tech">Redis</span> consistency</h3>
+<table>
+<thead>
+<tr>
+<th>When</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Normal</strong></td>
+<td>Event applied to <span class="tech">Postgres</span> first; projector updates <span class="tech">Redis</span></td>
+</tr>
+<tr>
+<td><strong><span class="tech">Redis</span> lost</strong></td>
+<td><strong>Full rebuild:</strong> WAITING/CALLED tokens → <span class="tech">ZSET</span>; <strong>no-show deadlines</strong> from <code>called_at + grace</code>; reset <strong>queue_version</strong></td>
+</tr>
+<tr>
+<td><strong>Consumer lag</strong></td>
+<td><span class="tech">Redis</span> briefly stale; <span class="tech">Postgres</span> still correct; catch-up on consume</td>
+</tr>
+<tr>
+<td><strong><span class="tech"><span class="tech">Pub/sub</span></span> gap</strong></td>
+<td>API node missed message → detect version mismatch → resync</td>
+</tr>
+</tbody>
+</table>
+<p><strong>We do not</strong> write <span class="tech">Redis</span> first for authoritative status.</p>
+<h3 id="57-<span class="tech">kafka</span>-<span class="tech">outbox</span>-flow">5.7 <span class="tech">Kafka</span> + <span class="tech">outbox</span> flow</h3>
+<p><strong>Problem:</strong> API commits DB then crashes before <span class="tech">Kafka</span> publish → lost side effects.</p>
+<p><strong><span class="tech">Outbox</span> solution:</strong></p>
+<ol>
+<li>In same <span class="concept">transaction</span>: update <code>token</code> + insert <code>outbox</code> row (event payload).  </li>
+<li>Separate <strong>relay</strong> (scheduled) claims rows with <strong><code>pg_try_advisory_lock</code></strong> (one relay leader) <strong>or</strong> <code>SELECT … FOR UPDATE SKIP LOCKED</code> on <code>outbox</code> — avoids duplicate publish when <strong>two API instances</strong> run without ShedLock.  </li>
+<li><span class="tech">Consumers</span> process at least once → require <strong>idempotent</strong> handlers (dedup keys).</li>
+</ol>
+<div class="mermaid">
+flowchart LR
+  API[API Transaction]
+  PG[(Postgres token + outbox)]
+  RL[Relay]
+  K[Kafka]
+  API --> PG
+  RL --> PG
+  RL --> K
+</div>
+
+<hr />
+<h2 id="6-detailed-technology-breakdown">6. Detailed Technology Breakdown</h2>
+<p>For each item: <strong>what</strong>, <strong>why here</strong>, <strong>without it</strong>, <strong>alternatives</strong> (abbreviated; see Section 10 for depth).</p>
+<h3 id="61-spring-boot-3-java-21">6.1 <span class="tech"><span class="tech">Spring Boot</span> 3</span> + <span class="tech">Java 21</span></h3>
+<ul>
+<li><strong>What:</strong> Framework for production Java APIs (HTTP, DI, config, integrations).  </li>
+<li><strong>Why:</strong> Mature <span class="tech">Kafka</span>/<span class="tech">Redis</span>/<span class="tech">JPA</span>/scheduling. <strong><code>SseEmitter</code> is already async</strong> — virtual threads help <strong>blocking I/O</strong> (JDBC, HTTP client to push providers), not idle <span class="tech">SSE</span> sockets. <span class="tech">SSE</span> limits are <strong>open connections and memory</strong>, not thread count.  </li>
+<li><strong>Where:</strong> All server-side logic.  </li>
+<li><strong>Remove:</strong> Rewrite plumbing by hand.  </li>
+<li><strong>Alternatives:</strong> Node/Nest, Go—valid; team chose Java for learning and ecosystem.</li>
+</ul>
+<h3 id="62-<span class="tech">postgresql</span>-<span class="tech">jpa</span>-<span class="tech">flyway</span>">6.2 <span class="tech">PostgreSQL</span> + <span class="tech">JPA</span> + <span class="tech">Flyway</span></h3>
+<ul>
+<li><strong>What:</strong> Relational DB; <span class="tech">JPA</span> maps tables to objects; <span class="tech">Flyway</span> versions SQL migrations.  </li>
+<li><strong>Why:</strong> <span class="tech">ACID</span> <span class="tech">transactions</span>, row locks, <span class="tech">SKIP LOCKED</span>, reporting SQL.  </li>
+<li><strong>Where:</strong> Tokens, <span class="tech">outbox</span>, businesses, subscriptions.  </li>
+<li><strong>Remove:</strong> Cannot safely guarantee single-token call under concurrency at scale.  </li>
+<li><strong>Alternatives:</strong> MySQL (similar); MongoDB (weaker fit for ordered concurrent rows).</li>
+</ul>
+<h3 id="63-<span class="tech">redis</span>">6.3 <span class="tech">Redis</span></h3>
+<ul>
+<li><strong>What:</strong> In-memory data structures + <span class="tech"><span class="tech">pub/sub</span></span>.  </li>
+<li><strong>Why:</strong> O(log N) rank in sorted set; fan-out signal to API nodes; TTL dedup.  </li>
+<li><strong>Where:</strong> Queue <span class="concept">projection</span>, no-show <span class="tech">ZSET</span>, <code>notified:*</code> keys, rate limits (proposed).  </li>
+<li><strong>Remove:</strong> More read load on <span class="tech">Postgres</span>; harder real-time fan-out across instances.  </li>
+<li><strong>Alternatives:</strong> <span class="tech">Postgres</span> only for tiny pilot; app-local cache breaks with 2+ API nodes.</li>
+</ul>
+<h3 id="64-<span class="tech">kafka</span>-spring-<span class="tech">kafka</span>-<span class="tech">outbox</span>">6.4 <span class="tech">Kafka</span> + <span class="tech">Spring <span class="tech">Kafka</span></span> + <span class="tech">Outbox</span></h3>
+<ul>
+<li><strong>What:</strong> Distributed commit log; Spring wires producers/<span class="tech">consumers</span>.  </li>
+<li><strong>Why:</strong> Decouple call-next from <span class="concept">projection</span> + push; ordered events per queue partition key.  </li>
+<li><strong>Where:</strong> After <span class="tech">outbox</span> relay; <span class="tech">consumers</span> projector + notifier.  </li>
+<li><strong>Remove:</strong> Synchronous side effects in API (slower, tighter failure coupling).  </li>
+<li><strong>Alternatives:</strong> RabbitMQ (less replay); <span class="tech">Redis</span> Streams (lighter, less durable ops story).</li>
+</ul>
+<h3 id="65-<span class="tech">sse</span>">6.5 <span class="tech">SSE</span></h3>
+<ul>
+<li><strong>What:</strong> HTTP long-lived stream server → client.  </li>
+<li><strong>Why:</strong> One-way updates; simpler than WebSockets for this use case.  </li>
+<li><strong>Where:</strong> Customer queue stream; optionally TV.  </li>
+<li><strong>Remove:</strong> Polling (worse UX and load).</li>
+</ul>
+<h3 id="66-<span class="tech">react</span>-or-nextjs-<span class="tech">tailwind</span>">6.6 <span class="tech">React</span> or <span class="tech">Next.js</span> + <span class="tech">Tailwind</span></h3>
+<ul>
+<li><strong>What:</strong> UI libraries; Next adds routing/SSR optional.  </li>
+<li><strong>Why:</strong> Four interfaces sharing components; <span class="tech">Tailwind</span> fast layout.  </li>
+<li><strong>Where:</strong> All frontends.  </li>
+<li><strong>Choice:</strong> Either is fine for <span class="concept">MVP</span>; Next helpful if SEO for marketing pages not required for queue <span class="tech">PWA</span>.</li>
+</ul>
+<h3 id="67-web-push-service-worker-<span class="tech">vapid</span>">6.7 <span class="tech">Web Push</span> + <span class="tech">Service Worker</span> + <span class="tech">VAPID</span></h3>
+<ul>
+<li><strong>What:</strong> Browser push API; SW receives; <span class="tech">VAPID</span> identifies your server to push services.  </li>
+<li><strong>Why:</strong> Alert when customer not staring at tab.  </li>
+<li><strong>Where:</strong> Customer <span class="tech">PWA</span> only (<span class="concept">MVP</span>).  </li>
+<li><strong>Remove:</strong> Customers must keep page open for “3 away” (<span class="tech">SSE</span> only).</li>
+</ul>
+<h3 id="68-<span class="tech">qr</span>-claim-signing">6.8 <span class="tech">QR</span> + claim signing</h3>
+<ul>
+<li><strong>What:</strong> Libraries render <span class="tech">QR</span>; claim encodes <strong><code>claim_id</code> + <span class="tech">HMAC</span></strong>; <code>CLAIM</code> rows in <span class="tech">Postgres</span> track active/revoked.  </li>
+<li><strong>Why:</strong> Entrance = convenience; claim = proof at counter + <strong>recall/transfer revoke</strong> needs DB state.  </li>
+<li><strong>Where:</strong> Admin generates join URL <span class="tech">QR</span>; customer page shows claim <span class="tech">QR</span> when CALLED (requires <strong>access secret</strong> to load).</li>
+</ul>
+<h3 id="69-security-<span class="tech">cors</span>">6.9 Security + <span class="tech">CORS</span></h3>
+<ul>
+<li><strong>What:</strong> <span class="tech">Spring Security</span> for staff/admin; <span class="tech">CORS</span> allows web origin to API.  </li>
+<li><strong>Why:</strong> Public customer join endpoints vs protected staff mutations.  </li>
+<li><strong>Where:</strong> Global filter chain; per-route roles.</li>
+</ul>
+<h3 id="610-<span class="tech">docker</span>-compose">6.10 <span class="tech"><span class="tech">Docker</span> Compose</span></h3>
+<ul>
+<li><strong>What:</strong> Multi-container local stack.  </li>
+<li><strong>Why:</strong> One command: <span class="tech">Postgres</span>, <span class="tech">Redis</span>, <span class="tech">Kafka</span>, app.  </li>
+<li><strong>Config:</strong> <code>application.yml</code> + env vars for JDBC, <span class="tech">Redis</span>, <span class="tech">Kafka</span> bootstrap, <span class="tech">VAPID</span> keys.</li>
+</ul>
+<hr />
+<h2 id="7-important-engineering-problems-and-their-solutions">7. Important Engineering Problems and Their Solutions</h2>
+<h3 id="a-concurrency-two-counters-one-next">A. Concurrency — two counters, one “next”</h3>
+<ul>
+<li><strong>Problem:</strong> Race → same token called twice.  </li>
+<li><strong>Solution:</strong> Single SQL statement: select next WAITING row <code>FOR UPDATE SKIP LOCKED</code>, update to CALLED, return row.  </li>
+<li><strong>Concepts:</strong> <span class="concept">Race condition</span> = two workers read same state; row lock = DB serializes; <span class="tech">SKIP LOCKED</span> = second worker skips locked row.  </li>
+<li><strong>Alternative:</strong> App-level mutex per queue (fails across multiple API instances).</li>
+</ul>
+<h3 id="b-priority-future-document-for-interviews">B. Priority (future — document for interviews)</h3>
+<ul>
+<li><strong>Problem:</strong> Always-priority queue starves normal customers.  </li>
+<li><strong>Solution (future):</strong> <code>sort_score = joined_at_ms - priority_boost_ms</code>.  </li>
+<li><strong><span class="concept">MVP</span>:</strong> <span class="concept">FIFO</span> only; <code>sort_score = joined_at</code>.  </li>
+<li><strong>Not required to implement in <span class="concept">MVP</span>.</strong></li>
+</ul>
+<h3 id="c-no-show-handling">C. No-show handling</h3>
+<ul>
+<li><strong>Problem:</strong> CALLED customer absent; line stalls.  </li>
+<li><strong>Solution:</strong> On CALLED, add deadline to <span class="tech">Redis</span> <span class="tech">ZSET</span> (<code>called_at + grace</code>). Sweeper every ~5s; <code>ZREM</code> winner processes; 1st miss → requeue with penalty; 2nd → NO_SHOW.  </li>
+<li><strong>Required:</strong> <strong><code>verified_at</code> set</strong> (claim scan or manual verify) → remove <span class="tech">Redis</span> deadline and skip sweep. Sweeper SQL: update only <code>WHERE status = 'CALLED' AND verified_at IS NULL</code> so a race with <strong>served</strong> cannot be overwritten.  </li>
+<li><strong>Claim TTL</strong> ≥ no-show window so <span class="tech">QR</span> is still valid when customer reaches counter.</li>
+</ul>
+<h3 id="d-live-position-without-polling">D. Live position without polling</h3>
+<ul>
+<li><strong>Problem:</strong> N customers × frequent polls overload API.  </li>
+<li><strong>Solution:</strong> <span class="tech">Kafka</span> → projector → <span class="tech">Redis</span> <span class="tech"><span class="tech">pub/sub</span></span> → <span class="tech">SSE</span> per API node.  </li>
+<li><strong>Alternative:</strong> Short poll <span class="concept">MVP</span> acceptable before <span class="tech">Redis</span>/<span class="tech">SSE</span> complete.</li>
+</ul>
+<h3 id="e-duplicate-notifications">E. Duplicate notifications</h3>
+<ul>
+<li><strong>Problem:</strong> <span class="tech">Kafka</span> <span class="concept">at-least-once</span> delivery.  </li>
+<li><strong>Solution:</strong> <code>SET notified:{tokenId}:3 NX EX 86400</code> — only first sender notifies.</li>
+</ul>
+<h3 id="f-<span class="tech">redis</span>-failure">F. <span class="tech">Redis</span> failure</h3>
+<ul>
+<li><strong>Problem:</strong> Memory wiped.  </li>
+<li><strong>Solution:</strong> Replay rebuild from <span class="tech">Postgres</span> open tokens; events may also replay from <span class="tech">Kafka</span> if needed.</li>
+</ul>
+<h3 id="g-wait-time-estimation">G. Wait-time estimation</h3>
+<ul>
+<li><strong>Formula (<span class="concept">MVP</span>):</strong> <code>people_ahead × avg_service_time / active_counters</code>.  </li>
+<li><strong>Rolling avg:</strong> <code>new = 0.2 × latest + 0.8 × old</code> after each SERVED.  </li>
+<li><strong>UI:</strong> Show range (15–25 min), not exact.  </li>
+<li><strong>Future:</strong> Hour/weekday adjustments, no-show discount.</li>
+</ul>
+<h3 id="h-abuse-and-edge-cases">H. Abuse and edge cases</h3>
+<table>
+<thead>
+<tr>
+<th>Issue</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fake many tokens</td>
+<td>One active token per phone; rate limit IP/phone (<span class="tech">Redis</span> or PG)</td>
+</tr>
+<tr>
+<td>Join from home</td>
+<td>Rotating entrance <span class="tech">QR</span> (future)</td>
+</tr>
+<tr>
+<td>Staff double-click</td>
+<td><span class="tech"><span class="tech"><span class="concept">Idempotency</span></span>-Key</span> header stored with result</td>
+</tr>
+<tr>
+<td>Pause queue</td>
+<td>Reject call next; ETA paused</td>
+</tr>
+<tr>
+<td>EOD</td>
+<td>Close joins; archive day tokens</td>
+</tr>
+<tr>
+<td>Cancel</td>
+<td>Customer API WAITING → CANCELLED</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="8-database-and-data-flow">8. Database and Data Flow</h2>
+<h3 id="81-proposed-core-tables">8.1 Proposed core tables</h3>
+<div class="mermaid">
+erDiagram
+  BUSINESS ||--o{ QUEUE : has
+  BUSINESS ||--o{ STAFF_USER : employs
+  QUEUE ||--o{ COUNTER : has
+  QUEUE ||--o{ TOKEN : contains
+  TOKEN }o--o| COUNTER : called_at_optional
+  TOKEN ||--o{ CLAIM : has_claim_history
+  TOKEN ||--o| PUSH_SUBSCRIPTION : optional
+  OUTBOX }o--|| TOKEN : references_event
+  STAFF_USER ||--o{ IDEMPOTENCY_KEY : may_own
+
+  BUSINESS {
+    uuid id PK
+    string name
+    jsonb settings
+  }
+  STAFF_USER {
+    uuid id PK
+    uuid business_id FK
+    string email
+    string password_hash
+    string role
+  }
+  QUEUE {
+    uuid id PK
+    uuid business_id FK
+    string prefix
+    string status
+    string tv_display_key_hash
+  }
+  COUNTER {
+    uuid id PK
+    uuid queue_id FK
+    string label
+    boolean active
+  }
+  TOKEN {
+    uuid id PK
+    uuid queue_id FK
+    date service_date
+    int daily_seq
+    string display_number
+    string phone_hash
+    string phone_encrypted
+    string display_name
+    string status
+    bigint sort_score
+    uuid counter_id FK
+    string customer_access_secret_hash
+    timestamptz joined_at
+    timestamptz called_at
+    timestamptz verified_at
+    timestamptz served_at
+    int no_show_count
+  }
+  CLAIM {
+    uuid id PK
+    uuid token_id FK
+    uuid counter_id FK
+    boolean active
+    timestamptz expires_at
+    timestamptz revoked_at
+  }
+  PUSH_SUBSCRIPTION {
+    uuid id PK
+    uuid token_id FK
+    jsonb subscription_json
+    timestamptz created_at
+  }
+  IDEMPOTENCY_KEY {
+    uuid id PK
+    uuid staff_user_id FK
+    string key_hash
+    jsonb response_body
+    timestamptz created_at
+  }
+  OUTBOX {
+    bigint id PK
+    string aggregate_type
+    uuid aggregate_id
+    string event_type
+    jsonb payload
+    timestamptz created_at
+    timestamptz published_at
+  }
+</div>
+
+<p><em>Column names are </em><em>proposed</em><em>; implementation may vary slightly.</em></p>
+<h3 id="811-indexes-and-constraints-required">8.1.1 Indexes and constraints (required)</h3>
+<pre><code class="language-sql">-- One active token per phone per queue (race-safe enroll)
+CREATE UNIQUE INDEX uq_token_active_phone_per_queue
+  ON token (queue_id, phone_hash)
+  WHERE status IN ('WAITING', 'CALLED');
+
+-- Daily numbering
+CREATE UNIQUE INDEX uq_token_daily_seq
+  ON token (queue_id, service_date, daily_seq);
+
+-- Fast &quot;who is next&quot;
+CREATE INDEX ix_token_waiting_order
+  ON token (queue_id, sort_score)
+  WHERE status = 'WAITING';
+
+-- Phone: HMAC-SHA256(phone, PEPPER) — not plain SHA (India ~10^10 numbers)
+-- If SMS later: store phone_encrypted (AES-GCM) for delivery; hash for dedup
+</code></pre>
+<h3 id="812-claim-<span class="tech">qr</span>-verification-model">8.1.2 Claim <span class="tech">QR</span> verification model</h3>
+<ul>
+<li><strong>Create</strong> <code>CLAIM</code> row in <strong>call-next <span class="concept">transaction</span></strong> (<code>active = true</code>, <code>expires_at</code> ≥ no-show grace).  </li>
+<li><strong><span class="tech">QR</span> payload:</strong> <code>claim_id</code> + <strong><span class="tech">HMAC</span></strong> (server secret).  </li>
+<li><strong>Verify:</strong> signature valid <strong>and</strong> claim row <code>active</code> <strong>and</strong> not expired <strong>and</strong> counter matches.  </li>
+<li><strong>Recall / transfer:</strong> set <code>active = false</code>, <code>revoked_at</code>; insert new claim; new <span class="tech">QR</span>.</li>
+</ul>
+<h3 id="82-data-categories">8.2 Data categories</h3>
+<table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Store</th>
+<th>Examples</th>
+<th>Lifetime</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Persistent</strong></td>
+<td><span class="tech">Postgres</span></td>
+<td>Tokens, businesses, <span class="tech">outbox</span>, push subs</td>
+<td>Years (policy)</td>
+</tr>
+<tr>
+<td><strong>Cached / <span class="concept">projection</span></strong></td>
+<td><span class="tech">Redis</span></td>
+<td><span class="tech">ZSET</span> members, <strong>queue_version</strong>, notify keys, no-show <span class="tech">ZSET</span></td>
+<td>Rebuildable</td>
+</tr>
+<tr>
+<td><strong>Event data</strong></td>
+<td><span class="tech">Kafka</span></td>
+<td>TokenCalled, TokenServed</td>
+<td>Retention policy</td>
+</tr>
+<tr>
+<td><strong>Real-time connection</strong></td>
+<td>API memory</td>
+<td><span class="tech">SSE</span> emitters per session</td>
+<td>Until disconnect</td>
+</tr>
+</tbody>
+</table>
+<h3 id="83-token-status-see-section-9">8.3 Token status (see Section 9)</h3>
+<p><span class="tech">Postgres</span> holds authoritative <code>status</code>; <span class="tech">Redis</span> mirrors order for fast rank queries.</p>
+<hr />
+<h2 id="9-token-lifecycle-and-state-management">9. Token Lifecycle and State Management</h2>
+<h3 id="91-states">9.1 States</h3>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WAITING</td>
+<td>In line</td>
+</tr>
+<tr>
+<td>CALLED</td>
+<td>Assigned counter; claim <span class="tech">QR</span> active; no-show timer running until <code>verified_at</code></td>
+</tr>
+<tr>
+<td>SERVED</td>
+<td>Completed (<code>served_at</code> set)</td>
+</tr>
+<tr>
+<td>CANCELLED</td>
+<td>Customer cancelled while WAITING</td>
+</tr>
+<tr>
+<td>NO_SHOW</td>
+<td>Failed policy after CALLED</td>
+</tr>
+<tr>
+<td>EXPIRED</td>
+<td>EOD / queue close while still open</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Serving path:</strong> CALLED → set <strong><code>verified_at</code></strong> (scan or manual) → <strong>SERVED</strong>. Status may stay CALLED until served; sweeper keys off <code>verified_at IS NULL</code>.</p>
+<h3 id="92-state-diagram">9.2 State diagram</h3>
+<div class="mermaid">
+stateDiagram-v2
+  [*] --> WAITING: enroll
+  WAITING --> CANCELLED: customer cancel
+  WAITING --> EXPIRED: EOD close
+  WAITING --> CALLED: staff call next
+  CALLED --> CALLED: recall or transfer
+  CALLED --> SERVED: verified then served
+  CALLED --> WAITING: 1st no-show requeue
+  CALLED --> NO_SHOW: 2nd no-show
+  SERVED --> [*]
+  CANCELLED --> [*]
+  NO_SHOW --> [*]
+  EXPIRED --> [*]
+</div>
+
+<p><strong>Recall / transfer:</strong> self-loop on <strong>CALLED</strong>; new claim row; <strong>reset no-show timer</strong>.</p>
+<h3 id="93-invalid-transitions-api-must-reject">9.3 Invalid transitions (API must reject)</h3>
+<ul>
+<li>SERVED → anything  </li>
+<li>NO_SHOW / EXPIRED → CALLED without new enroll  </li>
+<li>Call next on non-WAITING token  </li>
+<li>Verify when not CALLED, wrong counter, or inactive claim  </li>
+<li>Served without <code>verified_at</code> (unless manual override policy documents exception — default: require verify)  </li>
+</ul>
+<hr />
+<h2 id="10-architectural-trade-offs-and-sde-1-interview-preparation">10. Architectural Trade-offs and SDE-1 Interview Preparation</h2>
+<table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Our choice</th>
+<th>When alternative wins</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Primary DB</td>
+<td><span class="tech">PostgreSQL</span></td>
+<td>Mongo for document-heavy, weak cross-row invariants</td>
+</tr>
+<tr>
+<td>Live view</td>
+<td><span class="tech">Redis</span></td>
+<td>Single instance + low traffic → <span class="tech">Postgres</span> only</td>
+</tr>
+<tr>
+<td>Events</td>
+<td><span class="tech">Kafka</span> + <span class="tech">outbox</span></td>
+<td>Tiny monolith → sync in-process (honest <span class="concept">MVP</span> path)</td>
+</tr>
+<tr>
+<td>Real-time</td>
+<td><span class="tech">SSE</span></td>
+<td>Need bidirectional chat → WebSocket</td>
+</tr>
+<tr>
+<td>Frontend</td>
+<td><span class="tech">React</span>/Next</td>
+<td>Mobile native apps (out of scope)</td>
+</tr>
+<tr>
+<td>ORM</td>
+<td><span class="tech">JPA</span></td>
+<td>Extreme SQL control → JDBC</td>
+</tr>
+<tr>
+<td>Notifications</td>
+<td><span class="tech">Web push</span> + <span class="tech">SSE</span></td>
+<td>iOS <span class="tech">QR</span> visitors need open tab or A2HS; SMS for reliable iOS</td>
+</tr>
+<tr>
+<td>Deploy local</td>
+<td><span class="tech"><span class="tech">Docker</span> Compose</span></td>
+<td>Managed cloud RDS later</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Overengineering honesty:</strong> One small clinic can run <strong><span class="tech">Postgres</span> + Spring + <span class="tech">SSE</span></strong> first; <strong><span class="tech">Kafka</span> + <span class="tech">Redis</span></strong> justify <strong>many live viewers, multiple API instances, and async notifications</strong>. We include them in the locked stack to learn interview-grade design while building in phases.</p>
+<hr />
+<h2 id="11-scalability-reliability-and-failure-scenarios">11. Scalability, Reliability and Failure Scenarios</h2>
+<table>
+<thead>
+<tr>
+<th>Scale</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>10 users</strong></td>
+<td>Single API; <span class="tech">Postgres</span> only might suffice</td>
+</tr>
+<tr>
+<td><strong>100 users</strong></td>
+<td><span class="tech">Redis</span> + <span class="tech">SSE</span>; one <span class="tech">Kafka</span> broker fine</td>
+</tr>
+<tr>
+<td><strong>10,000 users</strong></td>
+<td>Multiple API instances; <span class="tech">Kafka</span> partitions by queue; connection limits on <span class="tech">SSE</span></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Failures:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Effect</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="tech">Postgres</span> down</td>
+<td>No joins/calls</td>
+<td>Fail requests; no split-brain queue</td>
+</tr>
+<tr>
+<td><span class="tech">Redis</span> down</td>
+<td>Rank/pub-sub broken</td>
+<td>Rebuild; temporary degrade to PG reads (slow)</td>
+</tr>
+<tr>
+<td><span class="tech">Kafka</span> down</td>
+<td><span class="tech">Outbox</span> backs up</td>
+<td>Relay retries; API still commits truth</td>
+</tr>
+<tr>
+<td>Push fails</td>
+<td>No alert</td>
+<td><span class="tech">SSE</span> still works if page open</td>
+</tr>
+<tr>
+<td><span class="tech">SSE</span> disconnect</td>
+<td>Stale UI until reconnect</td>
+<td>Heartbeat + auto-reconnect + <strong>queue_version</strong> resync</td>
+</tr>
+<tr>
+<td>API node missed <span class="tech"><span class="tech">pub/sub</span></span></td>
+<td>Stale <span class="tech">SSE</span> clients on that node</td>
+<td>Version gap → full queue snapshot</td>
+</tr>
+<tr>
+<td>Two relays duplicate <span class="tech">outbox</span></td>
+<td>Duplicate <span class="tech">Kafka</span> events</td>
+<td>Advisory lock or <span class="tech">SKIP LOCKED</span> on <span class="tech">outbox</span>; idempotent <span class="tech">consumers</span></td>
+</tr>
+<tr>
+<td>Duplicate event</td>
+<td>Double notify risk</td>
+<td><span class="tech">Redis</span> NX dedup</td>
+</tr>
+<tr>
+<td>Crash after commit</td>
+<td><span class="tech">Outbox</span> ensures eventual publish</td>
+<td><span class="concept">At-least-once</span> <span class="tech">consumers</span></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Guarantees we claim:</strong> <strong>Strong consistency</strong> for token assignment in <span class="tech">Postgres</span> per <span class="concept">transaction</span>. <strong><span class="concept">At-least-once</span></strong> event processing. <strong>Not</strong> exactly-once end-to-end without idempotent design.</p>
+<hr />
+<h2 id="12-security-and-reliability-considerations">12. Security and Reliability Considerations</h2>
+<h3 id="authentication-vs-authorization">Authentication vs authorization</h3>
+<ul>
+<li><strong>Authentication:</strong> Who are you? (Staff login <span class="tech">JWT</span>/session.)  </li>
+<li><strong>Authorization:</strong> What may you do? (Only Counter 2 staff call for that business.)</li>
+</ul>
+<p>Customers: <strong>no login account</strong>, but <strong>not anonymous</strong> — possession of <strong>customer access secret</strong> (issued at enroll) required for status, <span class="tech">SSE</span>, cancel, and viewing claim <span class="tech">QR</span>.</p>
+<h3 id="topics">Topics</h3>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Approach</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Customer access</strong></td>
+<td>Random secret at enroll; store <strong>hash</strong> only; required on all customer APIs/<span class="tech">SSE</span>; token UUID alone is insufficient</td>
+</tr>
+<tr>
+<td>Staff/admin API</td>
+<td><span class="tech">Spring Security</span> + <strong><code>staff_user</code></strong> roles per business</td>
+</tr>
+<tr>
+<td>Claim <span class="tech">QR</span></td>
+<td><strong><code>claim_id</code> + <span class="tech">HMAC</span></strong>; verify <strong>active</strong> <code>CLAIM</code> row; <code>expires_at</code> ≥ no-show window; revoke on recall/transfer</td>
+</tr>
+<tr>
+<td><strong>Manual verify</strong></td>
+<td>Staff override when no working phone; <strong>audit log</strong> (who, when, reason); sets <code>verified_at</code></td>
+</tr>
+<tr>
+<td><strong>No-phone walk-ins</strong></td>
+<td>Staff enroll + <strong>printed slip</strong> with link/secret; not SMS in <span class="concept">MVP</span></td>
+</tr>
+<tr>
+<td>Entrance <span class="tech">QR</span></td>
+<td>Static URL (<span class="concept">MVP</span>); rotating (future)</td>
+</tr>
+<tr>
+<td>TV display</td>
+<td><strong>Display key</strong> in URL (unguessable per queue)</td>
+</tr>
+<tr>
+<td><span class="tech">CORS</span></td>
+<td>Allow known frontend origins only</td>
+</tr>
+<tr>
+<td>Input validation</td>
+<td>Jakarta Validation on DTOs</td>
+</tr>
+<tr>
+<td>Rate limiting</td>
+<td><span class="tech">Redis</span> or bucket per IP/phone</td>
+</tr>
+<tr>
+<td>PII</td>
+<td><strong><span class="tech">HMAC</span>(phone, pepper)</strong> for dedup index; <strong>encrypt</strong> phone if SMS planned later</td>
+</tr>
+<tr>
+<td><span class="tech"><span class="concept">Idempotency</span></span></td>
+<td>Staff POSTs → <strong><code>idempotency_key</code></strong> table stores response</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="13-<span class="concept">mvp</span>-vs-future-scope">13. <span class="concept">MVP</span> vs Future Scope</h2>
+<h3 id="current-<span class="concept">mvp</span>-build-target">Current <span class="concept">MVP</span> (build target)</h3>
+<ul>
+<li>One business, one queue, multiple counters  </li>
+<li>Entrance <span class="tech">QR</span> join (name + phone)  </li>
+<li>Staff: call next, recall, transfer, served, no-show, pause, <strong>manual verify</strong>, <strong>staff <span class="tech">SSE</span></strong> queue board  </li>
+<li>Customer: <strong>access secret</strong>, live <span class="tech">SSE</span> (+ heartbeat), cancel, claim <span class="tech">QR</span> when called  </li>
+<li>TV: now serving (<strong>display key</strong> URL)  </li>
+<li><strong>iOS:</strong> <span class="tech">SSE</span>-first alerts; <span class="tech">web push</span> where A2HS; document limitation  </li>
+<li>Admin: setup queue/counters/<span class="tech">QR</span>  </li>
+<li><span class="tech">Postgres</span> + <span class="tech">Redis</span> + <span class="tech">Kafka</span> + <span class="tech">outbox</span> + <span class="tech">SSE</span> + <span class="tech">web push</span>  </li>
+<li><span class="concept">FIFO</span> ordering  </li>
+</ul>
+<h3 id="future">Future</h3>
+<ul>
+<li>Multi-tenant, POS enroll, priority boost, appointments  </li>
+<li>SMS/WhatsApp, voice TV, rotating <span class="tech">QR</span>, OTP  </li>
+<li>Analytics dashboard, ShedLock, Prometheus/Grafana  </li>
+<li>Regional languages  </li>
+</ul>
+<hr />
+<h2 id="14-glossary-of-technical-terms">14. Glossary of Technical Terms</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Simple definition</th>
+<th>Analogy</th>
+<th>In our project</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>API</strong></td>
+<td>Server’s menu of operations over HTTP</td>
+<td>Restaurant counter</td>
+<td>Enroll, call next</td>
+</tr>
+<tr>
+<td><strong><span class="tech">REST</span></strong></td>
+<td>Using HTTP URLs + methods for operations</td>
+<td>Menu sections</td>
+<td>POST call-next</td>
+</tr>
+<tr>
+<td><strong><span class="concept">Transaction</span></strong></td>
+<td>All-or-nothing DB changes</td>
+<td>Bank transfer pair</td>
+<td>Token + <span class="tech">outbox</span> row</td>
+</tr>
+<tr>
+<td><strong><span class="tech">ACID</span></strong></td>
+<td>Reliable DB guarantees</td>
+<td>Ledger integrity</td>
+<td>Token never double-called</td>
+</tr>
+<tr>
+<td><strong><span class="concept">Race condition</span></strong></td>
+<td>Two users change same data wrongly</td>
+<td>Two clerks same ticket</td>
+<td>Two call-next</td>
+</tr>
+<tr>
+<td><strong>Cache</strong></td>
+<td>Fast copy of data</td>
+<td>Whiteboard vs filing cabinet</td>
+<td><span class="tech">Redis</span></td>
+</tr>
+<tr>
+<td><strong><span class="tech"><span class="tech">Pub/Sub</span></span></strong></td>
+<td>Fire-and-forget broadcast</td>
+<td>Radio station</td>
+<td>Queue changed signal</td>
+</tr>
+<tr>
+<td><strong><span class="tech">SSE</span></strong></td>
+<td>Server pushes over HTTP stream</td>
+<td>Radio news ticker</td>
+<td>Live position</td>
+</tr>
+<tr>
+<td><strong><span class="tech">Outbox</span></strong></td>
+<td>Events stored in DB then published</td>
+<td><span class="tech">Outbox</span> tray at post office</td>
+<td>Safe <span class="tech">Kafka</span> publish</td>
+</tr>
+<tr>
+<td><strong>Consumer</strong></td>
+<td>Worker reading <span class="tech">Kafka</span> messages</td>
+<td>Mail sorter</td>
+<td>Projector</td>
+</tr>
+<tr>
+<td><strong>Producer</strong></td>
+<td>Writer to <span class="tech">Kafka</span></td>
+<td>Sender</td>
+<td><span class="tech">Outbox</span> relay</td>
+</tr>
+<tr>
+<td><strong><span class="tech"><span class="concept">Idempotency</span></span></strong></td>
+<td>Same request twice = same effect</td>
+<td>Pay invoice once</td>
+<td>Dedup notify</td>
+</tr>
+<tr>
+<td><strong>TTL</strong></td>
+<td>Key auto-expires</td>
+<td>Self-destruct note</td>
+<td>Notify dedup 24h</td>
+</tr>
+<tr>
+<td><strong><span class="tech">CORS</span></strong></td>
+<td>Browser cross-origin rules</td>
+<td>Bouncer for web origins</td>
+<td><span class="tech">React</span> → API</td>
+</tr>
+<tr>
+<td><strong><span class="tech">VAPID</span></strong></td>
+<td><span class="tech">Web push</span> server identity</td>
+<td>Return address on mail</td>
+<td>Push auth</td>
+</tr>
+<tr>
+<td><strong><span class="tech">HMAC</span></strong></td>
+<td>Signature with secret key</td>
+<td>Tamper-proof seal</td>
+<td>Claim <span class="tech">QR</span></td>
+</tr>
+<tr>
+<td><strong><span class="tech">SKIP LOCKED</span></strong></td>
+<td>Skip rows locked by others</td>
+<td>Next available ticket window</td>
+<td>Concurrent call-next</td>
+</tr>
+<tr>
+<td><strong><span class="concept">Projection</span></strong></td>
+<td>Read model built from events</td>
+<td>Whiteboard copy of ledger</td>
+<td><span class="tech">Redis</span> queue</td>
+</tr>
+<tr>
+<td><strong><span class="tech">PWA</span></strong></td>
+<td>Web app installable/lightweight</td>
+<td>Bookmark++</td>
+<td>Customer page</td>
+</tr>
+</tbody>
+</table>
+<p><em>(Extend as you learn; add <span class="tech">JWT</span>, partition, offset when reading <span class="tech">Kafka</span> docs.)</em></p>
+<hr />
+<h2 id="15-final-project-summary">15. Final Project Summary</h2>
+<h3 id="151-one-minute-interview-pitch">15.1 One-minute interview pitch</h3>
+<p>"I built a digital queue for walk-in businesses. Customers scan a <span class="tech">QR</span> at the door—no app—and get a token on their phone with live position and a wait-time range. They can wait outside because <span class="tech">SSE</span> pushes updates and <span class="tech">web push</span> alerts them when they're near the front. Staff use a console to call next; <span class="tech">Postgres</span> with <span class="tech">SKIP LOCKED</span> prevents two counters from getting the same token. When called, the customer shows a signed claim <span class="tech">QR</span> so staff verify the right person before marking served. <span class="tech">Postgres</span> is the <span class="concept">source of truth</span>; we use an <span class="tech">outbox</span> and <span class="tech">Kafka</span> to update <span class="tech">Redis</span> and send notifications asynchronously; if <span class="tech">Redis</span> fails we rebuild from <span class="tech">Postgres</span>."</p>
+<h3 id="152-three-minute-pitch">15.2 Three-minute pitch</h3>
+<p>Expand with: four user types; entrance vs claim <span class="tech">QR</span>; enrollment channels (<span class="tech">QR</span> now, staff/POS later); no-show policy (grace, one requeue, then no-show); why TV-only displays fail our mobility goal; <span class="concept">MVP</span> single-tenant <span class="concept">FIFO</span>; honest phased complexity (works small, scales with <span class="tech">Redis</span>/<span class="tech">Kafka</span>).</p>
+<h3 id="153-architecture-in-one-paragraph">15.3 Architecture in one paragraph</h3>
+<p>Browser clients call <span class="tech">Spring Boot</span> <span class="tech">REST</span> and open <span class="tech">SSE</span>. Mutations transactionally update <span class="tech">PostgreSQL</span> and insert <span class="tech">outbox</span> events. A relay publishes to <span class="tech">Kafka</span>. Projector consumer updates <span class="tech">Redis</span> <span class="tech">sorted sets</span> and <span class="tech"><span class="tech">pub/sub</span></span>; API instances fan out <span class="tech">SSE</span>. Notifier consumer sends deduplicated <span class="tech">web push</span>. Claim verification uses signed tokens. Staff routes are authenticated; customer join is public with rate limits.</p>
+<h3 id="154-twenty-key-decisions">15.4 Twenty key decisions</h3>
+<ol>
+<li>Mobile web over native app — adoption friction.  </li>
+<li><span class="tech">PostgreSQL</span> <span class="concept">source of truth</span> — <span class="tech">ACID</span> + locking.  </li>
+<li><span class="tech">SKIP LOCKED</span> — multi-counter safety.  </li>
+<li><span class="tech">Redis</span> <span class="concept">projection</span> — fast rank + <span class="tech"><span class="tech">pub/sub</span></span>.  </li>
+<li><span class="tech">Kafka</span> — async fan-out.  </li>
+<li><span class="tech">Outbox</span> — no lost events on crash.  </li>
+<li><span class="tech">SSE</span> — one-way real-time simplicity.  </li>
+<li><span class="tech">Web push</span> — alerts away from tab.  </li>
+<li>Personal claim <span class="tech">QR</span> — counter verification.  </li>
+<li>Entrance <span class="tech">QR</span> — queue entry point.  </li>
+<li>Wait-time range — trust UX.  </li>
+<li><span class="tech">Redis</span> notify NX — idempotent alerts.  </li>
+<li><span class="concept">FIFO</span> <span class="concept">MVP</span> — defer priority.  </li>
+<li>One token per phone — abuse limit.  </li>
+<li><span class="tech"><span class="concept">Idempotency</span></span> keys — staff double-tap.  </li>
+<li><span class="tech">JPA</span> + <span class="tech">Flyway</span> — schema evolution.  </li>
+<li><span class="tech"><span class="tech">Docker</span> Compose</span> — reproducible dev.  </li>
+<li><span class="tech">Spring Security</span> — staff/admin boundaries.  </li>
+<li>Phone hash storage — privacy (proposed).  </li>
+<li>Rebuild <span class="tech">Redis</span> from PG — cache not truth.</li>
+</ol>
+<h3 id="155-thirty-likely-interview-questions-with-brief-answers">15.5 Thirty likely interview questions (with brief answers)</h3>
+<ol>
+<li><strong>What problem?</strong> On-site waiting; TV numbers don't free customers.  </li>
+<li><strong>Why no app?</strong> One-time visit friction.  </li>
+<li><strong>Four users?</strong> Customer, staff, TV, admin.  </li>
+<li><strong>Two QRs?</strong> Join vs claim.  </li>
+<li><strong>API vs push?</strong> Response to actor; <span class="tech">SSE</span> broadcast to watchers.  </li>
+<li><strong>Why <span class="tech">Postgres</span>?</strong> <span class="tech">Transactions</span> + row locks + SQL reporting.  </li>
+<li><strong>Why not Mongo?</strong> Ordered concurrent rows relational.  </li>
+<li><strong>Why <span class="tech">Redis</span>?</strong> Fast rank, <span class="tech"><span class="tech">pub/sub</span></span>, timers.  </li>
+<li><strong>Why <span class="tech">Kafka</span>?</strong> Decouple notification/<span class="concept">projection</span>.  </li>
+<li><strong>What is <span class="tech">outbox</span>?</strong> Same TX as business write; relay publishes.  </li>
+<li><strong>Two call-next?</strong> <span class="tech">SKIP LOCKED</span>.  </li>
+<li><strong><span class="tech">Kafka</span> duplicate?</strong> <span class="tech">Redis</span> dedup notify.  </li>
+<li><strong><span class="tech">Redis</span> dies?</strong> Rebuild from <span class="tech">Postgres</span>.  </li>
+<li><strong><span class="tech">SSE</span> vs WebSocket?</strong> One-way; simpler.  </li>
+<li><strong><span class="tech">SSE</span> disconnect?</strong> Auto-reconnect + snapshot API.  </li>
+<li><strong>No-show?</strong> Timer in <span class="tech">Redis</span> <span class="tech">ZSET</span>; requeue then drop.  </li>
+<li><strong>Claim <span class="tech">QR</span>?</strong> Signed, TTL, counter-bound.  </li>
+<li><strong>Fake tokens?</strong> Rate limit + one phone one token.  </li>
+<li><strong>Priority seniors?</strong> Future sort_score boost; not <span class="concept">MVP</span>.  </li>
+<li><strong>Multi-tenant?</strong> Future.  </li>
+<li><strong>ETA formula?</strong> Ahead × avg time / counters; show range.  </li>
+<li><strong>Staff auth?</strong> <span class="tech">Spring Security</span> roles.  </li>
+<li><strong><span class="tech">CORS</span>?</strong> Browser security for API.  </li>
+<li><strong><span class="tech">VAPID</span>?</strong> <span class="tech">Web push</span> server keys.  </li>
+<li><strong>Overkill <span class="tech">Kafka</span>?</strong> Honest: small clinic could defer; learn scale story.  </li>
+<li><strong>Consistency PG-<span class="tech">Redis</span>?</strong> Eventual; PG wins.  </li>
+<li><strong>Exactly-once?</strong> No; <span class="concept">at-least-once</span> + idempotent.  </li>
+<li><strong>Pause queue?</strong> Stop serving; freeze ETA.  </li>
+<li><strong>Cancel?</strong> WAITING only.  </li>
+<li><strong>Scale bottleneck?</strong> <span class="tech">SSE</span> connections, DB write rate, consumer lag.</li>
+</ol>
+<h3 id="156-cross-questions-and-follow-ups">15.6 Cross-questions and follow-ups</h3>
+<table>
+<thead>
+<tr>
+<th>Follow-up</th>
+<th>Answer direction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Draw architecture</td>
+<td>Use Section 5 diagrams</td>
+</tr>
+<tr>
+<td>What if SMS only?</td>
+<td>Push optional; <span class="tech">SSE</span> fallback</td>
+</tr>
+<tr>
+<td>Microservices?</td>
+<td>Monolith <span class="concept">MVP</span>; <span class="tech">Kafka</span> enables future split</td>
+</tr>
+<tr>
+<td>Lost phone after join</td>
+<td>Token tied to session link + phone recovery policy</td>
+</tr>
+<tr>
+<td>GDPR phone data</td>
+<td>Hash, retention, delete on request</td>
+</tr>
+<tr>
+<td>Test concurrency</td>
+<td>Integration test two parallel call-next</td>
+</tr>
+<tr>
+<td>Why Java?</td>
+<td>Ecosystem + interview familiarity + virtual threads</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="appendix-a-design-decisions-from-team-discussions">Appendix A — Design decisions from team discussions</h2>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Problem framing</td>
+<td>Include <strong>display-only</strong> queues as still requiring on-site wait</td>
+</tr>
+<tr>
+<td>Enrollment</td>
+<td>One engine; <span class="tech">QR</span> (<span class="concept">MVP</span>), staff enroll, POS later; <strong>register once → token</strong></td>
+</tr>
+<tr>
+<td>Claim at counter</td>
+<td><strong>Personal <span class="tech">QR</span></strong> when CALLED; rotate on recall/transfer</td>
+</tr>
+<tr>
+<td>Priority queue</td>
+<td><strong>Future</strong>; <span class="concept">MVP</span> <span class="concept">FIFO</span></td>
+</tr>
+<tr>
+<td>Notifications</td>
+<td><strong><span class="tech">Web push</span> first</strong></td>
+</tr>
+<tr>
+<td>Ops</td>
+<td><strong>Skip</strong> ShedLock, Prometheus, Grafana initially</td>
+</tr>
+<tr>
+<td>Stack precedence</td>
+<td>Locked stack overrides older write-up where they differ</td>
+</tr>
+<tr>
+<td>Customer auth</td>
+<td><strong>Access secret</strong> at enroll (hashed server-side)</td>
+</tr>
+<tr>
+<td>Notifier ordering</td>
+<td><strong>Projector</strong> runs notify check after <span class="tech">Redis</span> update (or <span class="tech">Postgres</span> read)</td>
+</tr>
+<tr>
+<td>No-show vs verify</td>
+<td><strong><code>verified_at</code> required</strong>; conditional sweeper</td>
+</tr>
+<tr>
+<td>Claim</td>
+<td>Created in <strong>call-next txn</strong>; DB-backed <code>CLAIM</code> + <span class="tech">HMAC</span> <span class="tech">QR</span></td>
+</tr>
+<tr>
+<td><span class="tech">Outbox</span> relay</td>
+<td><strong>Advisory lock</strong> or <span class="tech">SKIP LOCKED</span> (no ShedLock in <span class="concept">MVP</span>)</td>
+</tr>
+<tr>
+<td><span class="tech">Redis</span> rebuild</td>
+<td><span class="tech">ZSET</span> + <strong>no-show deadlines</strong> + <strong>queue_version</strong></td>
+</tr>
+<tr>
+<td>Staff/TV realtime</td>
+<td>Staff <strong><span class="tech">SSE</span></strong>; TV <strong>display key</strong></td>
+</tr>
+<tr>
+<td>Phone storage</td>
+<td><strong>Peppered hash</strong> + optional encryption for SMS later</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="appendix-b-suggested-build-phases">Appendix B — Suggested build phases</h2>
+<ol>
+<li><span class="tech">Postgres</span> + Spring: enroll (<strong>access secret</strong>), call next, claim in txn, served (no <span class="tech">Kafka</span>).  </li>
+<li>Staff + customer + TV web; <span class="tech">SSE</span> + heartbeat; staff queue <span class="tech">SSE</span>.  </li>
+<li><span class="tech">Redis</span> <span class="concept">projection</span> + <strong>queue_version</strong> + <span class="tech"><span class="tech">pub/sub</span></span> resync.  </li>
+<li><span class="tech">Outbox</span> + <span class="tech">Kafka</span> + projector (<strong>notify after <span class="tech">Redis</span></strong>); relay <strong>advisory lock</strong>.  </li>
+<li>Claim <span class="tech">QR</span> verify + <strong>manual verify</strong> audit.  </li>
+<li><span class="tech">Web push</span> (Android); iOS UX documented; SMS later.</li>
+</ol>
+<hr />
+<p><em>End of documentation. Update this file when implementation choices become concrete.</em></p>
+      </article>
+      <footer class="doc-footer">
+        Generated from DOCUMENTATION.md · Regenerate: <code>python3 build_documentation_html.py</code>
+      </footer>
+    </div>
+  </div>
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "loose",
+      theme: "dark"
+    });
+    document.addEventListener("DOMContentLoaded", function () {
+      mermaid.run({ querySelector: ".mermaid" });
+    });
+  </script>
+</body>
+</html>
