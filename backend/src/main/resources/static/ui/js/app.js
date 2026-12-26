@@ -360,14 +360,31 @@ function renderStaff() {
       <form id="loginForm" class="mt-4 max-w-sm space-y-3 bg-white border rounded-2xl p-6">
         <input name="user" value="staff" class="w-full border rounded-lg px-3 py-2" />
         <input name="pass" type="password" value="staff-dev" class="w-full border rounded-lg px-3 py-2" />
+        <p id="loginErr" class="hidden text-sm text-red-700"></p>
         <button class="w-full bg-blue-600 text-white py-2 rounded-xl font-semibold">Sign in</button>
       </form>
     `;
-    document.getElementById("loginForm").onsubmit = (e) => {
+    document.getElementById("loginForm").onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      sessionStorage.setItem(DQ.STAFF_KEY, basicHeader(fd.get("user"), fd.get("pass")));
-      route();
+      const header = basicHeader(fd.get("user"), fd.get("pass"));
+      const errEl = document.getElementById("loginErr");
+      try {
+        await dqFetch(`/api/v1/staff/queues/${DQ.QUEUE_ID}/board`, {
+          headers: { Authorization: header },
+        });
+        sessionStorage.setItem(DQ.STAFF_KEY, header);
+        route();
+      } catch (ex) {
+        sessionStorage.removeItem(DQ.STAFF_KEY);
+        const msg = ex.message || "Login failed";
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.classList.remove("hidden");
+        } else {
+          alert(msg);
+        }
+      }
     };
     return;
   }
@@ -576,6 +593,11 @@ function renderStaff() {
     try {
       paint(await api.board(DQ.QUEUE_ID));
     } catch (ex) {
+      if (ex.status === 401 || ex.message === "Unauthorized") {
+        sessionStorage.removeItem(DQ.STAFF_KEY);
+        route();
+        return;
+      }
       alert(ex.message);
     }
   }

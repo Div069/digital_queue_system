@@ -15,7 +15,9 @@ async function dqFetch(path, options = {}) {
       const b = await res.json();
       msg = b.message || b.error || msg;
     } catch (_) {}
-    throw new Error(msg);
+    const err = new Error(msg);
+    err.status = res.status;
+    throw err;
   }
   if (res.status === 204) return null;
   const text = await res.text();
