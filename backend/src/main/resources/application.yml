@@ -31,6 +31,7 @@ digital-queue:
     grace-minutes: 15
   kafka:
     topic: queue.events
+    enabled: true
   web-push:
     public-key: ""
     private-key: ""
