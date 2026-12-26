@@ -4,6 +4,7 @@ import com.digitalqueue.config.DigitalQueueProperties;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Profile("local")
+@ConditionalOnProperty(prefix = "digital-queue.kafka", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class OutboxRelayService {
 
     private final JdbcTemplate jdbc;

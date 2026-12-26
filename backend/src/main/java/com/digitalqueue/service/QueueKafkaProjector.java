@@ -3,12 +3,14 @@ package com.digitalqueue.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 
 @Service
 @Profile("local")
+@ConditionalOnProperty(prefix = "digital-queue.kafka", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class QueueKafkaProjector {
 
     private final QueueProjectionService projectionService;
