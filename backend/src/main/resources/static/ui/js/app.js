@@ -106,7 +106,7 @@ function openDialog({ title, body, confirm, cancel = "Cancel", danger }, onSubmi
 
 function topBar(links) {
   return `<header class="bar">
-    <a class="brand" href="#/">${DQ.PROJECT_NAME}</a>
+    <a class="brand" href="/">${DQ.PROJECT_NAME}</a>
     <nav class="bar-links">${links || ""}</nav>
   </header>`;
 }
@@ -135,7 +135,11 @@ function route() {
   cleanups.forEach((fn) => fn());
   cleanups = [];
   document.querySelectorAll("dialog").forEach((d) => d.close());
-  const [page, ...rest] = location.hash.replace(/^#\/?/, "").trim().split("/");
+  // Links from before clean URLs, such as printed QR codes: /ui/index.html#/join
+  if (location.hash.startsWith("#/") || location.pathname.startsWith("/ui/")) {
+    history.replaceState(null, "", "/" + location.hash.replace(/^#\/?/, ""));
+  }
+  const [page, ...rest] = location.pathname.slice(1).split("/");
   const screens = {
     join: ["", "Join the queue", renderJoin],
     token: ["", "Your number", () => renderToken(rest.join("/"))],
@@ -150,19 +154,32 @@ function route() {
   render();
 }
 
-window.addEventListener("hashchange", route);
+function navigate(path) {
+  history.pushState(null, "", path);
+  route();
+}
+
+window.addEventListener("popstate", route);
+
+/** Switch screens without reloading. New-tab clicks and other links keep their normal behaviour. */
+document.addEventListener("click", (e) => {
+  const link = e.target.closest('a[href^="/"]');
+  if (!link || link.target || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  navigate(link.getAttribute("href"));
+});
 
 /* ---------- Home ---------- */
 
 function renderHome() {
   app.innerHTML = `
-    ${topBar(`<a href="#/staff">Staff board</a><a href="#/tv">TV display</a><a href="#/admin">Entrance QR</a>`)}
+    ${topBar(`<a href="/staff">Staff board</a><a href="/tv">TV display</a><a href="/admin">Entrance QR</a>`)}
     <main>
       <div class="hero">
         <div>
           <h1>Get a number. <span>Wait anywhere.</span></h1>
           <p class="lead">Join the line from your phone, watch your wait, and come up when you’re called. No app to install.</p>
-          <a class="btn btn-ticket btn-big" href="#/join">Join the queue</a>
+          <a class="btn btn-ticket btn-big" href="/join">Join the queue</a>
         </div>
         <div class="dispenser">
           <div class="slot"></div>
@@ -257,7 +274,7 @@ function renderJoin() {
       const res = await api.enroll(DQ.QUEUE_ID, String(fd.get("name")).trim(), phone, String(fd.get("service")).trim());
       sessionStorage.setItem(DQ.SECRET_PREFIX + res.tokenId, res.accessSecret);
       localStorage.setItem(DQ.PHONE_ACTIVE_PREFIX + DQ.QUEUE_ID + ":" + phone, res.tokenId);
-      location.hash = "#/token/" + res.tokenId;
+      navigate("/token/" + res.tokenId);
     } catch (ex) {
       err.textContent = ex.message || "Could not join the queue. Try again.";
       err.hidden = false;
@@ -358,7 +375,7 @@ function tokenHtml(t, alertMode) {
     NO_SHOW: "You were called but didn’t reach the counter.",
   };
   return `<div class="ticket ticket-spent"><h1>${ended[t.status] || "This number is closed."}</h1>${number}${service}</div>
-    <div class="token-actions"><a class="btn btn-solid btn-big btn-wide" href="#/join">Join the queue again</a></div>`;
+    <div class="token-actions"><a class="btn btn-solid btn-big btn-wide" href="/join">Join the queue again</a></div>`;
 }
 
 function renderToken(tokenId) {
@@ -374,7 +391,7 @@ function renderToken(tokenId) {
   if (!secret) {
     body.innerHTML = `<h1 class="page-title">Get your place back</h1>
       <p class="lead">This browser no longer has the key to this number. Join again with the same mobile number and you’ll keep your place.</p>
-      <div class="token-actions"><a class="btn btn-solid btn-big btn-wide" href="#/join">Join with my number</a></div>`;
+      <div class="token-actions"><a class="btn btn-solid btn-big btn-wide" href="/join">Join with my number</a></div>`;
     return;
   }
 
@@ -429,7 +446,7 @@ function renderToken(tokenId) {
       async () => {
         await api.cancel(tokenId, secret);
         sessionStorage.removeItem(DQ.SECRET_PREFIX + tokenId);
-        location.hash = "#/join";
+        navigate("/join");
       }
     );
   }
@@ -577,7 +594,7 @@ function renderStaff() {
   if (!staffAuth()) return renderStaffLogin();
 
   app.innerHTML = `
-    ${topBar(`<a href="#/tv">TV display</a><a href="#/admin">Entrance QR</a><button type="button" id="logout">Sign out</button>`)}
+    ${topBar(`<a href="/tv">TV display</a><a href="/admin">Entrance QR</a><button type="button" id="logout">Sign out</button>`)}
     <main class="page">
       <div class="staff-head">
         <div>
@@ -755,7 +772,7 @@ function renderStaff() {
 function renderTv() {
   app.innerHTML = `
     <header class="bar">
-      <a class="brand" href="#/">${DQ.PROJECT_NAME}</a>
+      <a class="brand" href="/">${DQ.PROJECT_NAME}</a>
       <span id="clock" class="tv-clock"></span>
     </header>
     <main class="tv-board">
@@ -827,9 +844,9 @@ function renderTv() {
 /* ---------- Entrance QR ---------- */
 
 function renderAdmin() {
-  const joinUrl = location.origin + "/ui/index.html#/join";
+  const joinUrl = location.origin + "/join";
   app.innerHTML = `
-    ${topBar(`<a href="#/staff">Staff board</a><a href="#/tv">TV display</a>`)}
+    ${topBar(`<a href="/staff">Staff board</a><a href="/tv">TV display</a>`)}
     <main class="page entrance">
       <div class="ticket poster">
         <h2>Scan to get your number</h2>
@@ -843,14 +860,14 @@ function renderAdmin() {
         <div class="actions">
           <button type="button" id="printQr" class="btn btn-solid">Print the sign</button>
           <button type="button" id="copyJoinUrl" class="btn">Copy link</button>
-          <a href="#/join" class="btn">Open join page</a>
+          <a href="/join" class="btn">Open join page</a>
         </div>
         ${isLocalDev() ? `<p class="notice" style="margin-top:1.25rem">This link only works on this computer. Open this page on your hosted address before printing.</p>` : ""}
         <h2>Who uses what</h2>
         <ul>
           <li><strong>Customers</strong> use the QR code or join link.</li>
-          <li><strong>Staff</strong> use the <a href="#/staff">staff board</a> to set times, call numbers and check codes.</li>
-          <li><strong>The waiting area</strong> shows the <a href="#/tv">TV display</a>.</li>
+          <li><strong>Staff</strong> use the <a href="/staff">staff board</a> to set times, call numbers and check codes.</li>
+          <li><strong>The waiting area</strong> shows the <a href="/tv">TV display</a>.</li>
         </ul>
         ${
           isLocalDev()

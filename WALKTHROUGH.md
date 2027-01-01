@@ -10,11 +10,11 @@
 
 | Who | URL | Login |
 |-----|-----|--------|
-| Customer join | `http://127.0.0.1:8080/ui/index.html#/join` | None |
-| Customer token (after join) | `#/token/<uuid>` | Secret in browser (auto) |
-| Staff | `#/staff` | `staff` / `staff-dev` (in-app form, not browser popup) |
-| TV | `#/tv` | None |
-| Entrance QR | `#/admin` | None — print QR → opens `#/join` |
+| Customer join | `http://127.0.0.1:8080/join` | None |
+| Customer token (after join) | `/token/<uuid>` | Secret in browser (auto) |
+| Staff | `/staff` | `staff` / `staff-dev` (in-app form, not browser popup) |
+| TV | `/tv` | None |
+| Entrance QR | `/admin` | None — print QR → opens `/join` |
 
 **Start / stop:**
 
@@ -110,7 +110,7 @@ All in `backend/src/main/resources/static/ui/`:
 
 - `js/config.js` — `QUEUE_ID`, `PROJECT_NAME`, cache version
 - `js/api.js` — `dqFetch`, staff/customer calls
-- `js/app.js` — hash routes `#/join`, `#/staff`, etc.
+- `js/app.js` — screens by path: `/join`, `/staff`, etc. (server side: `UI_ROUTES` in `WebConfig`)
 
 ---
 
@@ -123,7 +123,7 @@ All in `backend/src/main/resources/static/ui/`:
 1. **Web service** — run `digital-queue-backend.jar`, profile `local` or new `render` profile.
 2. **Postgres + Redis** — Render managed DBs or keep Kafka optional (may disable Kafka consumer for tiny deploy).
 3. **Bind** — `server.address: 0.0.0.0`, `PORT` from env (not only `127.0.0.1`).
-4. **QR** — `#/admin` builds join URL from `location.origin` → on Render becomes `https://your-app.onrender.com/ui/index.html#/join`.
+4. **QR** — `/admin` builds join URL from `location.origin` → on Render becomes `https://your-app.onrender.com/join`.
 5. **HTTPS** — required for Web Push and notifications on phones.
 
 Before production: rotate `digital-queue.staff/admin` passwords and crypto peppers in env vars.
@@ -144,6 +144,6 @@ Before production: rotate `digital-queue.staff/admin` passwords and crypto peppe
 | Symptom | Fix |
 |---------|-----|
 | Site can’t be reached | `./scripts/dev-up.sh` |
-| Browser “Sign in” popup | Use `#/staff` form; hard refresh once |
+| Browser “Sign in” popup | Use `/staff` form; hard refresh once |
 | Docker unpause fails | `docker compose down && docker compose up -d` |
-| Old UI | Hard refresh `Cmd+Shift+R` on `/ui/index.html` |
+| Old UI | Hard refresh `Cmd+Shift+R` on the page |
