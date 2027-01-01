@@ -1,5 +1,20 @@
 const app = document.getElementById("app");
 let sse = null;
+let staffPollId = null;
+let staffLiveId = null;
+let staffBoardGen = 0;
+
+function clearStaffTimers() {
+  clearDqInterval(staffPollId);
+  clearDqInterval(staffLiveId);
+  staffPollId = null;
+  staffLiveId = null;
+  staffBoardGen += 1;
+}
+
+function isStaffBoardDom() {
+  return !!document.getElementById("board") && !!document.getElementById("meta");
+}
 
 const DQ_POLL_MS = 5000;
 const DQ_TICK_MS = 1000;
@@ -42,6 +57,7 @@ function route() {
     sse.close();
     sse = null;
   }
+  clearStaffTimers();
   document.body.className = "text-slate-900 min-h-screen antialiased";
   const raw = location.hash.replace(/^#\/?/, "").trim();
   const hash = raw || "home";
@@ -385,7 +401,6 @@ function renderStaff() {
       const user = String(fd.get("user") || "").trim();
       const pass = String(fd.get("pass") || "");
       const errEl = document.getElementById("loginErr");
-      const btn = e.target.querySelector('button[type="submit"]');
       if (!user || !pass) {
         if (errEl) {
           errEl.textContent = "Enter staff username and password.";
@@ -394,10 +409,13 @@ function renderStaff() {
         return;
       }
       const header = basicHeader(user, pass);
-      if (btn) btn.disabled = true;
+      const signInBtn = e.target.querySelector("button");
+      if (signInBtn) signInBtn.disabled = true;
+      let loginPageActive = true;
       try {
         await api.board(DQ.QUEUE_ID, header);
         sessionStorage.setItem(DQ.STAFF_KEY, header);
+        loginPageActive = false;
         route();
       } catch (ex) {
         sessionStorage.removeItem(DQ.STAFF_KEY);
@@ -405,14 +423,17 @@ function renderStaff() {
           ex.status === 401 || ex.message === "Unauthorized"
             ? "Staff login failed — check username and password (on Render: STAFF_USERNAME / STAFF_PASSWORD)."
             : ex.message || "Login failed";
-        if (errEl) {
-          errEl.textContent = msg;
-          errEl.classList.remove("hidden");
-        } else {
+        const errLive = loginPageActive && document.getElementById("loginErr");
+        if (errLive) {
+          errLive.textContent = msg;
+          errLive.classList.remove("hidden");
+        } else if (loginPageActive) {
           alert(msg);
         }
       } finally {
-        if (btn) btn.disabled = false;
+        if (loginPageActive && signInBtn && document.body.contains(signInBtn)) {
+          signInBtn.disabled = false;
+        }
       }
     };
     return;
@@ -523,9 +544,10 @@ function renderStaff() {
   let staffFetchedAt = Date.now();
 
   function paint(board) {
+    if (!isStaffBoardDom()) return;
     staffFetchedAt = Date.now();
-    document.getElementById("meta").textContent =
-      "Status " + board.queueStatus + " · v" + board.queueVersion;
+    const meta = document.getElementById("meta");
+    meta.textContent = "Status " + board.queueStatus + " · v" + board.queueVersion;
     const col = (title, list, actions) => `
       <div class="bg-white border rounded-2xl p-4 shadow-sm">
         <h2 class="font-semibold mb-3">${title} (${list.length})</h2>
@@ -633,11 +655,17 @@ function renderStaff() {
     return el && el.matches("#waitTemplateMin, .wait-min, .counter-code, .counter-pick");
   }
 
+  const boardGen = staffBoardGen;
   async function loadBoard() {
+    if (boardGen !== staffBoardGen) return;
+    if (!isStaffBoardDom()) return;
     if (staffEditingTimer()) return;
     try {
-      paint(await api.board(DQ.QUEUE_ID));
+      const board = await api.board(DQ.QUEUE_ID);
+      if (boardGen !== staffBoardGen || !isStaffBoardDom()) return;
+      paint(board);
     } catch (ex) {
+      if (boardGen !== staffBoardGen) return;
       if (ex.status === 401 || ex.message === "Unauthorized") {
         sessionStorage.removeItem(DQ.STAFF_KEY);
         route();
@@ -647,24 +675,17 @@ function renderStaff() {
     }
   }
   loadBoard();
-  const staffPoll = setInterval(loadBoard, DQ_POLL_MS);
-  const staffLive = setInterval(
-    () => tickLiveCountdowns("#board .live-countdown", staffFetchedAt),
-    DQ_TICK_MS
-  );
+  staffPollId = setInterval(loadBoard, DQ_POLL_MS);
+  staffLiveId = setInterval(() => {
+    if (boardGen !== staffBoardGen || !isStaffBoardDom()) return;
+    tickLiveCountdowns("#board .live-countdown", staffFetchedAt);
+  }, DQ_TICK_MS);
   sse = new EventSource(api.streamUrl(DQ.QUEUE_ID));
   sse.addEventListener("board", (ev) => {
+    if (boardGen !== staffBoardGen) return;
     if (staffEditingTimer()) return;
     paint(JSON.parse(ev.data));
   });
-  window.addEventListener(
-    "hashchange",
-    () => {
-      clearDqInterval(staffPoll);
-      clearDqInterval(staffLive);
-    },
-    { once: true }
-  );
 }
 
 function renderTv() {
