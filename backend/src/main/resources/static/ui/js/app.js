@@ -746,9 +746,8 @@ function renderStaff() {
   loadBoard();
   every(DQ_POLL_MS, loadBoard);
   every(DQ_TICK_MS, () => tickLiveCountdowns("#board .live-countdown", fetchedAt));
-  streamBoard((board) => {
-    if (!staffIsEditing()) paint(board);
-  });
+  // The stream is public and carries no customer details, so use it as a cue to refetch.
+  streamBoard(loadBoard);
 }
 
 /* ---------- TV ---------- */
@@ -777,14 +776,14 @@ function renderTv() {
     if (!nowEl.isConnected) return;
     fetchedAt = Date.now();
 
-    const ids = b.called.map((t) => t.tokenId);
+    const ids = b.called.map((t) => t.displayNumber);
     if (!shown || ids.join() !== shown.join()) {
       const n = ids.length;
       nowEl.className = n ? "tv-now " + (n === 1 ? "one" : n > 4 ? "many" : "") : "tv-idle";
       nowEl.innerHTML = n
         ? b.called
             .map(
-              (t) => `<div class="ticket ticket-called tv-call ${shown && !shown.includes(t.tokenId) ? "fresh" : ""}">
+              (t) => `<div class="ticket ticket-called tv-call ${shown && !shown.includes(t.displayNumber) ? "fresh" : ""}">
                 <span class="number">${escHtml(t.displayNumber)}</span><span>${escHtml(t.assignedCounterLabel || "Counter")}</span>
               </div>`
             )

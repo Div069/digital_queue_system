@@ -1,5 +1,6 @@
 package com.digitalqueue.api;
 
+import com.digitalqueue.api.dto.PublicBoardResponse;
 import com.digitalqueue.service.QueueEventNotifier;
 import com.digitalqueue.service.TokenService;
 import java.io.IOException;
@@ -32,7 +33,9 @@ public class QueueStreamController {
     @GetMapping("/{queueId}/stream")
     public SseEmitter stream(@PathVariable UUID queueId) throws IOException {
         SseEmitter emitter = notifier.subscribe(queueId);
-        emitter.send(SseEmitter.event().name("board").data(tokenService.getBoard(queueId)));
+        emitter.send(SseEmitter.event()
+                .name("board")
+                .data(PublicBoardResponse.from(tokenService.getBoard(queueId))));
         heartbeat.scheduleAtFixedRate(() -> {
             try {
                 emitter.send(SseEmitter.event().name("ping").data("ok"));

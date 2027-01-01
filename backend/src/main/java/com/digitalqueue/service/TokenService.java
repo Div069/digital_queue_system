@@ -3,6 +3,7 @@ package com.digitalqueue.service;
 import com.digitalqueue.api.dto.CallNextResponse;
 import com.digitalqueue.api.dto.ClaimQrResponse;
 import com.digitalqueue.api.dto.EnrollResponse;
+import com.digitalqueue.api.dto.PublicBoardResponse;
 import com.digitalqueue.api.dto.QueueBoardResponse;
 import com.digitalqueue.api.dto.TokenViewResponse;
 import com.digitalqueue.config.DigitalQueueProperties;
@@ -543,7 +544,7 @@ public class TokenService {
             log.debug("Redis projection failure queueId={}", queueId, ex);
         }
         try {
-            eventNotifier.publishBoard(queueId, getBoard(queueId));
+            eventNotifier.publishBoard(queueId, PublicBoardResponse.from(getBoard(queueId)));
         } catch (Exception ex) {
             log.warn("Live board notify failed queueId={}: {}", queueId, ex.toString());
             log.debug("SSE board failure queueId={}", queueId, ex);
