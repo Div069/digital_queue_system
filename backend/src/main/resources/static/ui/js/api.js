@@ -104,9 +104,10 @@ const api = {
       headers: { "X-Customer-Access-Secret": secret },
     });
   },
-  board(queueId) {
+  board(queueId, authorizationHeader) {
+    const auth = authorizationHeader || staffAuth();
     return dqFetch(`/api/v1/staff/queues/${queueId}/board`, {
-      headers: { Authorization: staffAuth() },
+      headers: { Authorization: auth },
     });
   },
   clearQueue(queueId) {
@@ -155,17 +156,19 @@ const api = {
       body: JSON.stringify({ code: String(code).trim().toUpperCase() }),
     });
   },
-  getCounterCount(queueId) {
+  getCounterCount(queueId, authorizationHeader) {
+    const auth = authorizationHeader || adminAuth();
     return dqFetch(`/api/v1/admin/queues/${queueId}/counters/count`, {
-      headers: { Authorization: adminAuth() },
+      headers: { Authorization: auth },
     });
   },
-  setCounterCount(queueId, count) {
+  setCounterCount(queueId, count, authorizationHeader) {
+    const auth = authorizationHeader || adminAuth();
     return dqFetch(`/api/v1/admin/queues/${queueId}/counters/count`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: adminAuth(),
+        Authorization: auth,
       },
       body: JSON.stringify({ count }),
     });

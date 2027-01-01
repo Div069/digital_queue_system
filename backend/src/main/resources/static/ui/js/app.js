@@ -382,23 +382,37 @@ function renderStaff() {
     document.getElementById("loginForm").onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const header = basicHeader(fd.get("user"), fd.get("pass"));
+      const user = String(fd.get("user") || "").trim();
+      const pass = String(fd.get("pass") || "");
       const errEl = document.getElementById("loginErr");
+      const btn = e.target.querySelector('button[type="submit"]');
+      if (!user || !pass) {
+        if (errEl) {
+          errEl.textContent = "Enter staff username and password.";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+      const header = basicHeader(user, pass);
+      if (btn) btn.disabled = true;
       try {
-        await dqFetch(`/api/v1/staff/queues/${DQ.QUEUE_ID}/board`, {
-          headers: { Authorization: header },
-        });
+        await api.board(DQ.QUEUE_ID, header);
         sessionStorage.setItem(DQ.STAFF_KEY, header);
         route();
       } catch (ex) {
         sessionStorage.removeItem(DQ.STAFF_KEY);
-        const msg = ex.message || "Login failed";
+        const msg =
+          ex.status === 401 || ex.message === "Unauthorized"
+            ? "Staff login failed — check username and password (on Render: STAFF_USERNAME / STAFF_PASSWORD)."
+            : ex.message || "Login failed";
         if (errEl) {
           errEl.textContent = msg;
           errEl.classList.remove("hidden");
         } else {
           alert(msg);
         }
+      } finally {
+        if (btn) btn.disabled = false;
       }
     };
     return;
@@ -455,10 +469,15 @@ function renderStaff() {
     }
   };
   document.getElementById("countersAdminBtn").onclick = async () => {
-    const user = prompt("Admin username", "admin");
-    if (user == null) return;
-    const pass = prompt("Admin password", "");
-    if (pass == null) return;
+    const user = String(prompt("Admin username", "admin") || "").trim();
+    if (!user) return;
+    const passRaw = prompt("Admin password", "");
+    if (passRaw == null) return;
+    const pass = String(passRaw);
+    if (!pass) {
+      alert("Enter admin password.");
+      return;
+    }
     const adminHeader = basicHeader(user, pass);
     let count = 1;
     try {
@@ -469,7 +488,7 @@ function renderStaff() {
       sessionStorage.removeItem(DQ.ADMIN_KEY);
       const msg =
         ex.status === 401 || ex.message === "Unauthorized"
-          ? "Admin login failed: Unauthorized"
+          ? "Admin login failed — check username and password (on Render: ADMIN_USERNAME / ADMIN_PASSWORD)."
           : ex.message;
       alert(msg);
       return;
