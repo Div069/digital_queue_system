@@ -24,6 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -32,6 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @org.springframework.context.annotation.Profile("local")
 public class TokenService {
+
+    private static final Logger log = LoggerFactory.getLogger(TokenService.class);
 
     private final QueueRepository queueRepository;
     private final TokenRepository tokenRepository;
@@ -88,6 +92,16 @@ public class TokenService {
 
     @Transactional
     public EnrollResponse enroll(UUID queueId, String displayName, String phone, String serviceNote) {
+        log.info("Enroll started queueId={}", queueId);
+        try {
+            return enrollInternal(queueId, displayName, phone, serviceNote);
+        } catch (RuntimeException ex) {
+            log.error("Enroll failed queueId={}", queueId, ex);
+            throw ex;
+        }
+    }
+
+    private EnrollResponse enrollInternal(UUID queueId, String displayName, String phone, String serviceNote) {
         QueueEntity queue = queueRepository.findById(queueId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUEUE_NOT_FOUND", "Queue not found"));
         if (queue.getStatus() != QueueStatus.OPEN) {
@@ -132,6 +146,11 @@ public class TokenService {
         afterQueueMutation(queueId);
 
         long ahead = peopleAheadFor(enrolled);
+        log.info(
+                "Enroll ok queueId={} tokenId={} displayNumber={}",
+                queueId,
+                enrolled.getId(),
+                displayNumber);
         return new EnrollResponse(enrolled.getId(), displayNumber, accessSecret, ahead, TokenStatus.WAITING);
     }
 
@@ -517,7 +536,17 @@ public class TokenService {
     }
 
     private void afterQueueMutation(UUID queueId) {
-        projectionService.onQueueChanged(queueId);
-        eventNotifier.publishBoard(queueId, getBoard(queueId));
+        try {
+            projectionService.onQueueChanged(queueId);
+        } catch (Exception ex) {
+            log.warn("Redis projection skipped queueId={}: {}", queueId, ex.toString());
+            log.debug("Redis projection failure queueId={}", queueId, ex);
+        }
+        try {
+            eventNotifier.publishBoard(queueId, getBoard(queueId));
+        } catch (Exception ex) {
+            log.warn("Live board notify failed queueId={}: {}", queueId, ex.toString());
+            log.debug("SSE board failure queueId={}", queueId, ex);
+        }
     }
 }

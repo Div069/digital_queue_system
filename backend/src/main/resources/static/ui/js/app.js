@@ -4,11 +4,6 @@ let sse = null;
 const DQ_POLL_MS = 5000;
 const DQ_TICK_MS = 1000;
 
-/** Hide dev defaults / demo passwords on Render and other public hosts. */
-function isLocalDev() {
-  return /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-}
-
 function formatMmSs(totalSeconds) {
   if (totalSeconds == null) return "—";
   const m = Math.floor(totalSeconds / 60);
@@ -258,18 +253,13 @@ function renderToken(tokenId) {
         const vk = await api.getVapidPublicKey();
         vapid = vk && vk.publicKey;
       } catch (_) {}
-      if (!vapid) {
-        return Notification.permission === "granted" ? "tab" : "denied";
-      }
+      if (!vapid) return;
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(vapid),
       });
       await api.savePushSubscription(tokenId, secret, sub.toJSON());
-      return "push";
-    } catch (_) {
-      return Notification.permission === "granted" ? "tab" : "denied";
-    }
+    } catch (_) {}
   }
 
   function urlBase64ToUint8Array(base64String) {
@@ -335,14 +325,9 @@ function renderToken(tokenId) {
         alertsBtn.onclick = async () => {
           alertsBtn.disabled = true;
           alertsBtn.textContent = "Enabling…";
-          const mode = await enableTurnAlerts(tokenId, secret);
-          if (mode === "push") {
-            alertsBtn.textContent = "Push alerts on (can close tab after permission)";
-          } else if (mode === "tab" || Notification.permission === "granted") {
-            alertsBtn.textContent = "Tab alerts on — keep this page open until called";
-          } else {
-            alertsBtn.textContent = "Allow notifications in browser settings";
-          }
+          await enableTurnAlerts(tokenId, secret);
+          alertsBtn.textContent =
+            Notification.permission === "granted" ? "Alerts on (keep tab or use Chrome)" : "Allow notifications in browser settings";
         };
       }
       tickLiveCountdowns("#tokenBody .live-countdown", tokenFetchedAt);
@@ -373,8 +358,8 @@ function renderStaff() {
       <a href="#/" class="text-sm text-blue-600">← Home</a>
       <h1 class="text-2xl font-bold mt-2">Staff login</h1>
       <form id="loginForm" class="mt-4 max-w-sm space-y-3 bg-white border rounded-2xl p-6">
-        <input name="user" autocomplete="username" placeholder="staff" class="w-full border rounded-lg px-3 py-2" />
-        <input name="pass" type="password" autocomplete="current-password" placeholder="Staff password" class="w-full border rounded-lg px-3 py-2" />
+        <input name="user" value="staff" class="w-full border rounded-lg px-3 py-2" />
+        <input name="pass" type="password" value="staff-dev" class="w-full border rounded-lg px-3 py-2" />
         <p id="loginErr" class="hidden text-sm text-red-700"></p>
         <button class="w-full bg-blue-600 text-white py-2 rounded-xl font-semibold">Sign in</button>
       </form>
@@ -457,34 +442,23 @@ function renderStaff() {
   document.getElementById("countersAdminBtn").onclick = async () => {
     const user = prompt("Admin username", "admin");
     if (user == null) return;
-    const pass = prompt("Admin password", "");
+    const pass = prompt("Admin password", "admin-dev");
     if (pass == null) return;
-    const adminHeader = basicHeader(user, pass);
+    sessionStorage.setItem(DQ.ADMIN_KEY, basicHeader(user, pass));
     let count = 1;
     try {
-      const cur = await api.getCounterCount(DQ.QUEUE_ID, adminHeader);
-      sessionStorage.setItem(DQ.ADMIN_KEY, adminHeader);
+      const cur = await api.getCounterCount(DQ.QUEUE_ID);
       count = parseInt(prompt("Active counters (pipeline must be empty)", String(cur.count)), 10);
     } catch (ex) {
-      sessionStorage.removeItem(DQ.ADMIN_KEY);
-      const msg =
-        ex.status === 401 || ex.message === "Unauthorized"
-          ? "Admin login failed: Unauthorized"
-          : ex.message;
-      alert(msg);
+      alert(ex.message);
       return;
     }
     if (!Number.isFinite(count)) return;
     try {
-      const r = await api.setCounterCount(DQ.QUEUE_ID, count, adminHeader);
+      const r = await api.setCounterCount(DQ.QUEUE_ID, count);
       document.getElementById("msg").textContent = "Counters set to " + r.count;
     } catch (ex) {
-      if (ex.status === 401 || ex.message === "Unauthorized") {
-        sessionStorage.removeItem(DQ.ADMIN_KEY);
-        alert("Admin session expired or invalid. Try again.");
-      } else {
-        alert(ex.message);
-      }
+      alert(ex.message);
     }
   };
   document.getElementById("logout").onclick = () => {
@@ -776,9 +750,7 @@ function renderAdmin() {
             <li><strong>TV</strong> — <a href="#/tv" class="text-blue-600 underline">Display board</a> in the waiting area</li>
           </ul>
         </div>
-        ${
-          isLocalDev()
-            ? `<details class="bg-white border rounded-2xl p-6 text-sm">
+        <details class="bg-white border rounded-2xl p-6 text-sm">
           <summary class="font-semibold cursor-pointer select-none">Local demo IDs &amp; logins</summary>
           <div class="mt-3 font-mono text-xs space-y-3 text-slate-600">
             <p><span class="text-slate-500 font-sans text-[11px] uppercase">Queue id (backend)</span><br>${DQ.QUEUE_ID}</p>
@@ -786,10 +758,8 @@ function renderAdmin() {
             <p><span class="text-slate-500 font-sans text-[11px] uppercase">Staff login</span><br>staff / staff-dev</p>
             <p><span class="text-slate-500 font-sans text-[11px] uppercase">Admin login (counter count)</span><br>admin / admin-dev</p>
           </div>
-          <p class="text-slate-600 font-sans mt-3 pt-3 border-t text-xs">Local dev only — hidden on hosted URLs.</p>
-        </details>`
-            : ""
-        }
+          <p class="text-slate-600 font-sans mt-3 pt-3 border-t text-xs">Customers never see these. They only matter for this dev database seed and staff sign-in.</p>
+        </details>
       </div>
     </div>
   `;

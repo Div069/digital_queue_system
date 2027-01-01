@@ -39,6 +39,16 @@ public interface TokenRepository extends JpaRepository<TokenEntity, UUID> {
 
     long countByQueueIdAndStatusAndAssignedCounterId(UUID queueId, TokenStatus status, UUID assignedCounterId);
 
+    long countByQueueIdAndStatusInAndAssignedCounterId(
+            UUID queueId, List<TokenStatus> statuses, UUID assignedCounterId);
+
+    @Query("""
+            select count(t) from TokenEntity t
+            where t.queueId = :queueId and t.status = :status and t.assignedCounterId is not null
+            """)
+    long countByQueueIdAndStatusAndAssignedCounterIdNotNull(
+            @Param("queueId") UUID queueId, @Param("status") TokenStatus status);
+
     @Query("""
             select count(t) from TokenEntity t
             where t.queueId = :queueId and t.status = com.digitalqueue.domain.TokenStatus.WAITING

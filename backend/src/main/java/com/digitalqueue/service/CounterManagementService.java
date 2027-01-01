@@ -5,6 +5,7 @@ import com.digitalqueue.exception.ApiException;
 import com.digitalqueue.persistence.entity.CounterEntity;
 import com.digitalqueue.persistence.entity.TokenEntity;
 import com.digitalqueue.persistence.repo.CounterRepository;
+import com.digitalqueue.persistence.repo.QueueRepository;
 import com.digitalqueue.persistence.repo.TokenRepository;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,12 +18,19 @@ import org.springframework.transaction.annotation.Transactional;
 @org.springframework.context.annotation.Profile("local")
 public class CounterManagementService {
 
+    private static final List<TokenStatus> COUNTER_PIPELINE = List.of(TokenStatus.WAITING, TokenStatus.CALLED);
+
     private final CounterRepository counterRepository;
     private final TokenRepository tokenRepository;
+    private final QueueRepository queueRepository;
 
-    public CounterManagementService(CounterRepository counterRepository, TokenRepository tokenRepository) {
+    public CounterManagementService(
+            CounterRepository counterRepository,
+            TokenRepository tokenRepository,
+            QueueRepository queueRepository) {
         this.counterRepository = counterRepository;
         this.tokenRepository = tokenRepository;
+        this.queueRepository = queueRepository;
     }
 
     @Transactional(readOnly = true)
@@ -63,9 +71,13 @@ public class CounterManagementService {
         return (int) counterRepository.countByQueueIdAndActiveTrue(queueId);
     }
 
-    /** Initial assignment only — never moves customers already allocated to a counter. */
+    /**
+     * Initial assignment only — never moves customers already allocated to a counter.
+     * Picks the counter with the fewest people ahead (WAITING + CALLED on that line); ties rotate.
+     */
     @Transactional
     public void assignCounterForNewToken(UUID queueId, UUID tokenId) {
+        queueRepository.findByIdForUpdate(queueId);
         TokenEntity token = tokenRepository.findById(tokenId).orElse(null);
         if (token == null || token.getStatus() != TokenStatus.WAITING || token.getAssignedCounterId() != null) {
             return;
@@ -74,15 +86,24 @@ public class CounterManagementService {
         if (counters.isEmpty()) {
             return;
         }
-        CounterEntity pick = counters.getFirst();
         long minLoad = Long.MAX_VALUE;
+        List<CounterEntity> tied = new ArrayList<>();
         for (CounterEntity counter : counters) {
-            long load = tokenRepository.countByQueueIdAndStatusAndAssignedCounterId(
-                    queueId, TokenStatus.WAITING, counter.getId());
+            long load = tokenRepository.countByQueueIdAndStatusInAndAssignedCounterId(
+                    queueId, COUNTER_PIPELINE, counter.getId());
             if (load < minLoad) {
                 minLoad = load;
-                pick = counter;
+                tied.clear();
+                tied.add(counter);
+            } else if (load == minLoad) {
+                tied.add(counter);
             }
+        }
+        CounterEntity pick = tied.getFirst();
+        if (tied.size() > 1) {
+            long assignedWaiting =
+                    tokenRepository.countByQueueIdAndStatusAndAssignedCounterIdNotNull(queueId, TokenStatus.WAITING);
+            pick = tied.get((int) (assignedWaiting % tied.size()));
         }
         token.setAssignedCounterId(pick.getId());
     }

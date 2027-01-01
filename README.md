@@ -13,6 +13,25 @@ cd ~/Projects/digital-queue-system
 
 Stop: `./scripts/dev-down.sh`
 
+### Windows
+
+1. Install [Python 3](https://www.python.org/downloads/) (check “Add to PATH”).
+2. Clone repo, open **PowerShell** in the folder:
+
+```powershell
+git clone https://github.com/Div069/digital_queue_system.git
+cd digital_queue_system
+python scripts\windows-setup.py
+```
+
+After Docker Desktop is running:
+
+```powershell
+python scripts\windows-setup.py --skip-winget --run
+```
+
+Or: `powershell -ExecutionPolicy Bypass -File scripts\dev-up.ps1`
+
 **App:** http://127.0.0.1:8080/ui/index.html#/
 
 | Screen | Route |

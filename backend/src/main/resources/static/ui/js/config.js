@@ -1,6 +1,8 @@
 const DQ = {
   PROJECT_NAME: "TokenLine",
   TAGLINE: "Token-based digital queue for walk-ins",
+  REQUEST_TIMEOUT_MS: 30000,
+  ENROLL_TIMEOUT_MS: 35000,
   ADMIN_KEY: "dq_admin_basic",
   API_BASE: "",
   QUEUE_ID: "22222222-2222-4222-8222-222222222222",

@@ -14,6 +14,12 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Profile("local")
 public class WebConfig implements WebMvcConfigurer {
 
+    private final ApiRequestLoggingInterceptor apiRequestLoggingInterceptor;
+
+    public WebConfig(ApiRequestLoggingInterceptor apiRequestLoggingInterceptor) {
+        this.apiRequestLoggingInterceptor = apiRequestLoggingInterceptor;
+    }
+
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
         registry.addRedirectViewController("/", "/ui/index.html");
@@ -21,6 +27,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(apiRequestLoggingInterceptor).addPathPatterns("/api/**");
         registry.addInterceptor(new HandlerInterceptor() {
             @Override
             public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {

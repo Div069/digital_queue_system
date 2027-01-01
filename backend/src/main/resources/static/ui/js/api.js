@@ -1,22 +1,51 @@
+function dqLog(level, ...args) {
+  if (typeof console === "undefined") return;
+  const fn = console[level] || console.log;
+  fn.apply(console, ["[TokenLine]", ...args]);
+}
+
 async function dqFetch(path, options = {}) {
+  const timeoutMs = options.timeoutMs != null ? options.timeoutMs : DQ.REQUEST_TIMEOUT_MS || 30000;
+  const { timeoutMs: _drop, signal: _sig, ...fetchOptions } = options;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res;
   try {
-    res = await fetch(DQ.API_BASE + path, { credentials: "omit", ...options });
+    res = await fetch(DQ.API_BASE + path, {
+      credentials: "omit",
+      signal: controller.signal,
+      ...fetchOptions,
+    });
   } catch (err) {
+    if (err && err.name === "AbortError") {
+      dqLog("error", "Request timed out", path, timeoutMs + "ms");
+      const timeoutErr = new Error(
+        "Request timed out — the server may be busy or a service (database) is down. Please try again in a moment."
+      );
+      timeoutErr.code = "TIMEOUT";
+      throw timeoutErr;
+    }
+    dqLog("error", "Cannot reach API", path, err);
     throw new Error(
       "Cannot reach the queue server at " +
         (location.origin || "this host") +
-        ". Is the backend running? (./gradlew bootRun --args='--spring.profiles.active=local')"
+        ". Is the backend running?"
     );
+  } finally {
+    clearTimeout(timer);
   }
   if (!res.ok) {
     let msg = res.statusText;
+    let code = "";
     try {
       const b = await res.json();
       msg = b.message || b.error || msg;
+      code = b.error || "";
     } catch (_) {}
+    dqLog("error", "API error", path, res.status, code || msg);
     const err = new Error(msg);
     err.status = res.status;
+    err.code = code;
     throw err;
   }
   if (res.status === 204) return null;
@@ -43,6 +72,7 @@ const api = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ displayName, phone, serviceNote }),
+      timeoutMs: DQ.ENROLL_TIMEOUT_MS || 35000,
     });
   },
   getVapidPublicKey() {
@@ -125,25 +155,17 @@ const api = {
       body: JSON.stringify({ code: String(code).trim().toUpperCase() }),
     });
   },
-  getCounterCount(queueId, authHeader) {
-    const auth = authHeader || adminAuth();
-    if (!auth) {
-      return Promise.reject(Object.assign(new Error("Unauthorized"), { status: 401 }));
-    }
+  getCounterCount(queueId) {
     return dqFetch(`/api/v1/admin/queues/${queueId}/counters/count`, {
-      headers: { Authorization: auth },
+      headers: { Authorization: adminAuth() },
     });
   },
-  setCounterCount(queueId, count, authHeader) {
-    const auth = authHeader || adminAuth();
-    if (!auth) {
-      return Promise.reject(Object.assign(new Error("Unauthorized"), { status: 401 }));
-    }
+  setCounterCount(queueId, count) {
     return dqFetch(`/api/v1/admin/queues/${queueId}/counters/count`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: auth,
+        Authorization: adminAuth(),
       },
       body: JSON.stringify({ count }),
     });
