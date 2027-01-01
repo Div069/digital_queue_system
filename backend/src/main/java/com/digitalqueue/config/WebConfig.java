@@ -14,6 +14,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Profile("local")
 public class WebConfig implements WebMvcConfigurer {
 
+    /** Screens of the single-page UI. app.js reads the path and draws the matching one. */
+    static final String[] UI_ROUTES = {"/", "/join", "/token/*", "/staff", "/tv", "/admin"};
+
     private final ApiRequestLoggingInterceptor apiRequestLoggingInterceptor;
 
     public WebConfig(ApiRequestLoggingInterceptor apiRequestLoggingInterceptor) {
@@ -22,7 +25,9 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        registry.addRedirectViewController("/", "/ui/index.html");
+        for (String route : UI_ROUTES) {
+            registry.addViewController(route).setViewName("forward:/ui/index.html");
+        }
     }
 
     @Override

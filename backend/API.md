@@ -20,7 +20,10 @@ curl -s "http://127.0.0.1:8080/api/v1/tokens/{tokenId}" \
 curl -s -X POST "http://127.0.0.1:8080/api/v1/tokens/{tokenId}/cancel" \
   -H "X-Customer-Access-Secret: {accessSecret}"
 
-# Live board (SSE)
+# Public board: numbers, counters and waits only, no names or notes
+curl -s "http://127.0.0.1:8080/api/v1/queues/22222222-2222-4222-8222-222222222222/display"
+
+# Same public board, live (SSE)
 curl -N "http://127.0.0.1:8080/api/v1/queues/22222222-2222-4222-8222-222222222222/stream"
 ```
 

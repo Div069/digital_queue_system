@@ -32,14 +32,14 @@ python scripts\windows-setup.py --skip-winget --run
 
 Or: `powershell -ExecutionPolicy Bypass -File scripts\dev-up.ps1`
 
-**App:** http://127.0.0.1:8080/ui/index.html#/
+**App:** http://127.0.0.1:8080/
 
 | Screen | Route |
 |--------|--------|
-| Join | `#/join` |
-| Staff | `#/staff` (`staff` / `staff-dev`) |
-| TV | `#/tv` |
-| Entrance QR | `#/admin` → links to `#/join` |
+| Join | `/join` |
+| Staff | `/staff` (`staff` / `staff-dev`) |
+| TV | `/tv` |
+| Entrance QR | `/admin` → links to `/join` |
 
 UI lives in `backend/src/main/resources/static/ui/` (served by Spring Boot; no npm required).
 

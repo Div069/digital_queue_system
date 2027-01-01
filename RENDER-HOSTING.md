@@ -80,10 +80,10 @@ SPRING_DATASOURCE_PASSWORD=...
 
 1. **Logs** tab: look for `Started DigitalQueueApplication` and no Flyway errors.
 2. Open: `https://YOUR-SERVICE.onrender.com/actuator/health` → should be `{"status":"UP"}` (or UP with DB).
-3. App URL: `https://YOUR-SERVICE.onrender.com/ui/index.html#/`
-4. Staff: `#/staff` with `staff` / **your STAFF_PASSWORD**
+3. App URL: `https://YOUR-SERVICE.onrender.com/`
+4. Staff: `/staff` with `staff` / **your STAFF_PASSWORD**
 
-**QR / join link:** `#/admin` uses `location.origin` — on Render it becomes your `https://....onrender.com/ui/index.html#/join`.
+**QR / join link:** `/admin` uses `location.origin` — on Render it becomes your `https://....onrender.com/join`.
 
 ---
 

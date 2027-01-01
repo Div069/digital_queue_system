@@ -39,7 +39,8 @@ public class LocalSecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                        .requestMatchers("/", "/ui/**").permitAll()
+                        .requestMatchers(WebConfig.UI_ROUTES).permitAll()
+                        .requestMatchers("/ui/**").permitAll()
                         .requestMatchers("/api/v1/queues/*/tokens").permitAll()
                         .requestMatchers("/api/v1/tokens/**").permitAll()
                         .requestMatchers("/api/v1/queues/*/stream").permitAll()
