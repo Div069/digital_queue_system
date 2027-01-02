@@ -11,6 +11,9 @@ import org.springframework.data.repository.query.Param;
 
 public interface QueueRepository extends JpaRepository<QueueEntity, UUID> {
 
+    /** Each business has one queue. */
+    Optional<QueueEntity> findFirstByBusinessIdOrderByCreatedAtAsc(UUID businessId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select q from QueueEntity q where q.id = :id")
     Optional<QueueEntity> findByIdForUpdate(@Param("id") UUID id);

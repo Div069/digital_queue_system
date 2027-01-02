@@ -2,6 +2,7 @@ package com.digitalqueue.api;
 
 import com.digitalqueue.api.dto.CounterCountRequest;
 import com.digitalqueue.service.CounterManagementService;
+import com.digitalqueue.service.CurrentBusiness;
 import jakarta.validation.Valid;
 import java.util.Map;
 import java.util.UUID;
@@ -19,18 +20,23 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminQueueController {
 
     private final CounterManagementService counterManagementService;
+    private final CurrentBusiness currentBusiness;
 
-    public AdminQueueController(CounterManagementService counterManagementService) {
+    public AdminQueueController(
+            CounterManagementService counterManagementService, CurrentBusiness currentBusiness) {
+        this.currentBusiness = currentBusiness;
         this.counterManagementService = counterManagementService;
     }
 
     @GetMapping("/{queueId}/counters/count")
     public Map<String, Integer> count(@PathVariable UUID queueId) {
+        currentBusiness.requireQueue(queueId);
         return Map.of("count", counterManagementService.activeCounterCount(queueId));
     }
 
     @PostMapping("/{queueId}/counters/count")
     public Map<String, Integer> setCount(@PathVariable UUID queueId, @Valid @RequestBody CounterCountRequest request) {
+        currentBusiness.requireQueue(queueId);
         int count = counterManagementService.setActiveCounterCount(queueId, request.count());
         return Map.of("count", count);
     }

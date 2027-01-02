@@ -33,7 +33,7 @@ public class CustomerTokenController {
     @PostMapping("/queues/{queueId}/tokens")
     public EnrollResponse enroll(@PathVariable UUID queueId, @Valid @RequestBody EnrollRequest request) {
         return tokenService.enroll(
-                queueId, request.displayName(), request.phone(), request.serviceNote());
+                queueId, request);
     }
 
     @GetMapping("/push/vapid-public-key")

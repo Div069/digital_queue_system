@@ -22,6 +22,9 @@ public class CounterEntity {
     @Column(nullable = false)
     private boolean active;
 
+    @Column(nullable = false)
+    private int position;
+
     public UUID getId() {
         return id;
     }
@@ -36,6 +39,14 @@ public class CounterEntity {
 
     public boolean isActive() {
         return active;
+    }
+
+    public int getPosition() {
+        return position;
+    }
+
+    public void setPosition(int position) {
+        this.position = position;
     }
 
     public void setId(UUID id) {

@@ -15,7 +15,11 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
 
     /** Screens of the single-page UI. app.js reads the path and draws the matching one. */
-    static final String[] UI_ROUTES = {"/", "/join", "/token/*", "/staff", "/tv", "/admin"};
+    static final String[] UI_ROUTES = {
+        "/", "/setup", "/setup/*", "/dashboard", "/dashboard/*", "/b/*", "/b/*/tv", "/b/*/ticket/*",
+        // From before businesses had their own pages; app.js sends these to the demo business.
+        "/join", "/token/*", "/staff", "/tv", "/admin"
+    };
 
     private final ApiRequestLoggingInterceptor apiRequestLoggingInterceptor;
 

@@ -10,8 +10,11 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
+/** Updates write changed columns only, so setting a timer can't undo a call made at the same moment. */
 @Entity
+@DynamicUpdate
 @Table(name = "token")
 public class TokenEntity {
 

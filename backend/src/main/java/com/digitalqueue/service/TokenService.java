@@ -1,30 +1,47 @@
 package com.digitalqueue.service;
 
 import com.digitalqueue.api.dto.CallNextResponse;
+import com.digitalqueue.api.dto.ChosenItem;
 import com.digitalqueue.api.dto.ClaimQrResponse;
+import com.digitalqueue.api.dto.EnrollRequest;
 import com.digitalqueue.api.dto.EnrollResponse;
 import com.digitalqueue.api.dto.PublicBoardResponse;
 import com.digitalqueue.api.dto.QueueBoardResponse;
 import com.digitalqueue.api.dto.TokenViewResponse;
 import com.digitalqueue.config.DigitalQueueProperties;
+import com.digitalqueue.domain.BusinessStatus;
 import com.digitalqueue.domain.QueueStatus;
 import com.digitalqueue.domain.TokenStatus;
-import com.digitalqueue.persistence.entity.CounterEntity;
+import com.digitalqueue.domain.VisitTiming;
 import com.digitalqueue.exception.ApiException;
+import com.digitalqueue.persistence.entity.BusinessEntity;
+import com.digitalqueue.persistence.entity.ChoiceEntity;
 import com.digitalqueue.persistence.entity.ClaimEntity;
+import com.digitalqueue.persistence.entity.CounterEntity;
+import com.digitalqueue.persistence.entity.QuestionEntity;
 import com.digitalqueue.persistence.entity.QueueEntity;
+import com.digitalqueue.persistence.entity.TokenChoiceEntity;
 import com.digitalqueue.persistence.entity.TokenEntity;
+import com.digitalqueue.persistence.repo.BusinessRepository;
+import com.digitalqueue.persistence.repo.ChoiceRepository;
 import com.digitalqueue.persistence.repo.ClaimRepository;
+import com.digitalqueue.persistence.repo.CounterChoiceJdbc;
 import com.digitalqueue.persistence.repo.CounterRepository;
+import com.digitalqueue.persistence.repo.QuestionRepository;
 import com.digitalqueue.persistence.repo.QueueRepository;
+import com.digitalqueue.persistence.repo.TokenChoiceRepository;
 import com.digitalqueue.persistence.repo.TokenRepository;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -51,6 +68,11 @@ public class TokenService {
     private final DailySeqAllocator dailySeqAllocator;
     private final CounterManagementService counterManagementService;
     private final WebPushService webPushService;
+    private final BusinessRepository businessRepository;
+    private final QuestionRepository questionRepository;
+    private final ChoiceRepository choiceRepository;
+    private final TokenChoiceRepository tokenChoiceRepository;
+    private final CounterChoiceJdbc counterChoices;
 
     public TokenService(
             QueueRepository queueRepository,
@@ -65,7 +87,12 @@ public class TokenService {
             DigitalQueueProperties properties,
             DailySeqAllocator dailySeqAllocator,
             CounterManagementService counterManagementService,
-            WebPushService webPushService) {
+            WebPushService webPushService,
+            BusinessRepository businessRepository,
+            QuestionRepository questionRepository,
+            ChoiceRepository choiceRepository,
+            TokenChoiceRepository tokenChoiceRepository,
+            CounterChoiceJdbc counterChoices) {
         this.queueRepository = queueRepository;
         this.tokenRepository = tokenRepository;
         this.counterRepository = counterRepository;
@@ -79,6 +106,11 @@ public class TokenService {
         this.dailySeqAllocator = dailySeqAllocator;
         this.counterManagementService = counterManagementService;
         this.webPushService = webPushService;
+        this.businessRepository = businessRepository;
+        this.questionRepository = questionRepository;
+        this.choiceRepository = choiceRepository;
+        this.tokenChoiceRepository = tokenChoiceRepository;
+        this.counterChoices = counterChoices;
     }
 
     public String pushPublicKey() {
@@ -92,30 +124,50 @@ public class TokenService {
     }
 
     @Transactional
-    public EnrollResponse enroll(UUID queueId, String displayName, String phone, String serviceNote) {
+    public EnrollResponse enroll(UUID queueId, EnrollRequest request) {
         log.info("Enroll started queueId={}", queueId);
         try {
-            return enrollInternal(queueId, displayName, phone, serviceNote);
+            return enrollInternal(queueId, request);
+        } catch (ApiException ex) {
+            throw ex;
         } catch (RuntimeException ex) {
             log.error("Enroll failed queueId={}", queueId, ex);
             throw ex;
         }
     }
 
-    private EnrollResponse enrollInternal(UUID queueId, String displayName, String phone, String serviceNote) {
+    private EnrollResponse enrollInternal(UUID queueId, EnrollRequest request) {
         QueueEntity queue = queueRepository.findById(queueId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUEUE_NOT_FOUND", "Queue not found"));
         if (queue.getStatus() != QueueStatus.OPEN) {
-            throw new ApiException(HttpStatus.CONFLICT, "QUEUE_CLOSED", "Queue is not accepting joins");
+            throw new ApiException(HttpStatus.CONFLICT, "QUEUE_CLOSED", "Not taking new tickets right now.");
         }
-        String phoneHash = cryptoService.hashPhone(phone);
+        BusinessEntity business = businessOf(queue);
+        if (business.getStatus() != BusinessStatus.LIVE) {
+            throw new ApiException(HttpStatus.CONFLICT, "BUSINESS_NOT_LIVE", "This business isn't open yet.");
+        }
+        List<QuestionEntity> questions =
+                questionRepository.findByBusinessIdAndArchivedFalseOrderByPositionAsc(business.getId());
+        List<ChoiceEntity> choices = choiceRepository.findByQuestionIdInAndArchivedFalseOrderByPositionAsc(
+                questions.stream().map(QuestionEntity::getId).toList());
+        List<ChoiceRules.Line> lines = ChoiceRules.resolve(
+                questions, choices, request.choices() == null ? List.of() : request.choices());
+        String note = request.serviceNote() == null ? "" : request.serviceNote().trim();
+        if (lines.isEmpty() && note.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "NEED_REQUIRED", "Say what you need.");
+        }
+        String phoneHash = cryptoService.hashPhone(request.phone());
         var active = tokenRepository.findByQueueIdAndPhoneHashAndStatusIn(
                 queueId, phoneHash, List.of(TokenStatus.WAITING, TokenStatus.CALLED));
         if (active.isPresent()) {
-            return resumeActiveToken(active.get(), displayName, serviceNote);
+            // Knowing someone's number must not be enough to see or take over their ticket.
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "ALREADY_IN_LINE",
+                    "This number already has a ticket here. Open it on the phone you joined with, or ask staff for help.");
         }
 
-        LocalDate serviceDate = LocalDate.now(ZoneOffset.UTC);
+        LocalDate serviceDate = LocalDate.now(ZoneId.of(business.getTimezone()));
         int nextSeq = dailySeqAllocator.nextDailySeq(queueId, serviceDate);
         String displayNumber = queue.getPrefix() + "-" + nextSeq;
         String accessSecret = cryptoService.newAccessSecretPlaintext();
@@ -129,15 +181,19 @@ public class TokenService {
         token.setDailySeq(nextSeq);
         token.setDisplayNumber(displayNumber);
         token.setPhoneHash(phoneHash);
-        token.setDisplayName(displayName);
-        token.setServiceNote(serviceNote != null ? serviceNote.trim() : null);
+        token.setDisplayName(request.displayName().trim());
+        token.setServiceNote(note.isEmpty() ? null : note);
+        token.setWaitEstimateSeconds(ChoiceRules.estimateSeconds(business.getTiming(), lines));
         token.setStatus(TokenStatus.WAITING);
         token.setSortScore(sortScore);
         token.setCustomerAccessSecretHash(cryptoService.hashAccessSecret(accessSecret));
         token.setJoinedAt(now);
         token.setNoShowCount(0);
         tokenRepository.saveAndFlush(token);
-        counterManagementService.assignCounterForNewToken(queueId, token.getId());
+        saveChoices(token.getId(), lines);
+        Map<UUID, Set<UUID>> ticked = counterChoices.findByQueueId(queueId);
+        counterManagementService.assignCounterForNewToken(queueId, token.getId(), counterId -> lines.stream()
+                .allMatch(l -> ChoiceRules.handles(ticked.getOrDefault(counterId, Set.of()), l.choice(), choices)));
         TokenEntity enrolled = tokenRepository.findById(token.getId()).orElseThrow();
 
         outboxService.append("token", token.getId(), "TokenEnrolled", Map.of(
@@ -155,36 +211,20 @@ public class TokenService {
         return new EnrollResponse(enrolled.getId(), displayNumber, accessSecret, ahead, TokenStatus.WAITING);
     }
 
-    /** Same phone + queue while still WAITING/CALLED → open existing token (new access secret for this browser). */
-    private EnrollResponse resumeActiveToken(TokenEntity token, String displayName, String serviceNote) {
-        if (displayName != null && !displayName.isBlank()) {
-            token.setDisplayName(displayName.trim());
-        }
-        if (serviceNote != null && !serviceNote.isBlank()) {
-            token.setServiceNote(serviceNote.trim());
-        }
-        String accessSecret = cryptoService.newAccessSecretPlaintext();
-        token.setCustomerAccessSecretHash(cryptoService.hashAccessSecret(accessSecret));
-        long ahead = token.getStatus() == TokenStatus.WAITING ? peopleAheadFor(token) : 0;
-        return new EnrollResponse(
-                token.getId(),
-                token.getDisplayNumber(),
-                accessSecret,
-                ahead,
-                token.getStatus());
-    }
-
     @Transactional
     public TokenViewResponse getToken(UUID tokenId, String accessSecret) {
         TokenEntity token = loadForCustomer(tokenId, accessSecret);
         Long ahead = token.getStatus() == TokenStatus.WAITING ? peopleAheadFor(token) : null;
+        BusinessEntity business = businessOf(queueRepository.findById(token.getQueueId()).orElseThrow());
         String assignedLabel = counterLabel(token.getAssignedCounterId());
-        Integer waitRemaining = waitRemainingForCustomer(token);
+        Integer waitRemaining = waitRemainingForCustomer(token, business.getTiming());
         ClaimQrResponse claim = claimRepository
                 .findByTokenIdAndActiveTrue(token.getId())
                 .map(this::claimForCustomerView)
                 .orElse(null);
-        String hint = buildCustomerHint(token, ahead, waitRemaining, assignedLabel);
+        String hint = business.getTiming() == VisitTiming.PREPARE_FIRST
+                ? buildCustomerHint(token, ahead, waitRemaining, assignedLabel)
+                : null;
         return new TokenViewResponse(
                 token.getId(),
                 token.getQueueId(),
@@ -197,7 +237,10 @@ public class TokenService {
                 token.getCalledAt(),
                 claim,
                 waitRemaining,
-                hint);
+                hint,
+                business.getSlug(),
+                business.getName(),
+                chosenItems(List.of(token.getId())).getOrDefault(token.getId(), List.of()));
     }
 
     @Transactional
@@ -205,8 +248,7 @@ public class TokenService {
         queueRepository
                 .findById(queueId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUEUE_NOT_FOUND", "Queue not found"));
-        List<TokenStatus> pipeline = List.of(TokenStatus.WAITING, TokenStatus.CALLED);
-        List<TokenEntity> tokens = tokenRepository.findByQueueIdAndStatusInOrderBySortScoreAsc(queueId, pipeline);
+        List<TokenEntity> tokens = tokenRepository.findByQueueIdAndStatusInOrderBySortScoreAsc(queueId, TokenStatus.ACTIVE);
         Instant now = Instant.now();
         for (TokenEntity token : tokens) {
             claimRepository.findByTokenIdAndActiveTrue(token.getId()).ifPresent(claim -> {
@@ -246,8 +288,8 @@ public class TokenService {
     public CallNextResponse callNext(UUID queueId, UUID counterId) {
         QueueEntity queue = queueRepository.findById(queueId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUEUE_NOT_FOUND", "Queue not found"));
-        if (queue.getStatus() != QueueStatus.OPEN) {
-            throw new ApiException(HttpStatus.CONFLICT, "QUEUE_PAUSED", "Queue is not open for calling");
+        if (queue.getStatus() == QueueStatus.CLOSED) {
+            throw new ApiException(HttpStatus.CONFLICT, "QUEUE_CLOSED", "Queue is not open for calling");
         }
         counterRepository
                 .findByIdAndQueueIdAndActiveTrue(counterId, queueId)
@@ -290,10 +332,12 @@ public class TokenService {
     @Transactional
     public void tryAutoCallWhenReady(UUID queueId) {
         QueueEntity queue = queueRepository.findById(queueId).orElse(null);
-        if (queue == null || queue.getStatus() != QueueStatus.OPEN) {
+        if (queue == null
+                || queue.getStatus() == QueueStatus.CLOSED
+                || businessOf(queue).getTiming() != VisitTiming.PREPARE_FIRST) {
             return;
         }
-        List<CounterEntity> counters = counterRepository.findByQueueIdAndActiveTrueOrderByIdAsc(queueId);
+        List<CounterEntity> counters = counterRepository.findByQueueIdAndActiveTrueOrderByPositionAscIdAsc(queueId);
         for (CounterEntity counter : counters) {
             if (tokenRepository.countByQueueIdAndStatusAndCounterId(
                             queueId, TokenStatus.CALLED, counter.getId())
@@ -322,7 +366,7 @@ public class TokenService {
     }
 
     @Transactional
-    public void verifyAndServeByCode(String rawCode) {
+    public void arriveByCode(UUID businessId, String rawCode) {
         String hash = cryptoService.hashVerificationCode(rawCode);
         ClaimEntity claim = claimRepository
                 .findByVerificationCodeHashAndActiveTrue(hash)
@@ -333,17 +377,72 @@ public class TokenService {
         TokenEntity token = tokenRepository
                 .findById(claim.getTokenId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TOKEN_NOT_FOUND", "Token not found"));
-        if (token.getStatus() != TokenStatus.CALLED) {
-            throw new ApiException(HttpStatus.CONFLICT, "INVALID_STATE", "Customer is not at counter");
+        if (!queueRepository.findById(token.getQueueId()).orElseThrow().getBusinessId().equals(businessId)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "CODE_INVALID", "Invalid or expired code");
         }
+        arrive(token);
+    }
+
+    /** Staff vouch for a called customer who can't show their code. */
+    @Transactional
+    public void arrive(UUID tokenId) {
+        arrive(loadStaffMutable(tokenId));
+    }
+
+    /** The customer is at the counter. That ends the visit, unless the service only starts now. */
+    private void arrive(TokenEntity token) {
+        requireStatus(token, TokenStatus.CALLED, "Customer is not at counter");
         token.setVerifiedAt(Instant.now());
+        revokeClaim(token);
+        if (businessOf(queueRepository.findById(token.getQueueId()).orElseThrow()).getTiming()
+                == VisitTiming.TIMED_SERVICE) {
+            token.setStatus(TokenStatus.IN_SERVICE);
+            outboxService.append("token", token.getId(), "TokenServiceStarted", Map.of(
+                    "queueId", token.getQueueId().toString(), "tokenId", token.getId().toString()));
+            afterQueueMutation(token.getQueueId());
+        } else {
+            serve(token);
+        }
+    }
+
+    @Transactional
+    public void finish(UUID tokenId) {
+        TokenEntity token = loadStaffMutable(tokenId);
+        requireStatus(token, TokenStatus.IN_SERVICE, "This service hasn't started");
+        serve(token);
+    }
+
+    @Transactional
+    public void noShow(UUID tokenId) {
+        TokenEntity token = loadStaffMutable(tokenId);
+        requireStatus(token, TokenStatus.CALLED, "Only called customers can be marked as not here");
+        token.setStatus(TokenStatus.NO_SHOW);
+        token.setNoShowCount(token.getNoShowCount() + 1);
+        revokeClaim(token);
+        outboxService.append("token", token.getId(), "TokenNoShow", Map.of(
+                "queueId", token.getQueueId().toString(), "tokenId", token.getId().toString()));
+        afterQueueMutation(token.getQueueId());
+    }
+
+    private void serve(TokenEntity token) {
         token.setStatus(TokenStatus.SERVED);
         token.setServedAt(Instant.now());
-        claim.setActive(false);
-        claim.setRevokedAt(Instant.now());
         outboxService.append("token", token.getId(), "TokenServed", Map.of(
                 "queueId", token.getQueueId().toString(), "tokenId", token.getId().toString()));
         afterQueueMutation(token.getQueueId());
+    }
+
+    private void revokeClaim(TokenEntity token) {
+        claimRepository.findByTokenIdAndActiveTrue(token.getId()).ifPresent(claim -> {
+            claim.setActive(false);
+            claim.setRevokedAt(Instant.now());
+        });
+    }
+
+    private static void requireStatus(TokenEntity token, TokenStatus status, String message) {
+        if (token.getStatus() != status) {
+            throw new ApiException(HttpStatus.CONFLICT, "INVALID_STATE", message);
+        }
     }
 
     @Transactional
@@ -360,13 +459,8 @@ public class TokenService {
             throw new ApiException(HttpStatus.CONFLICT, "INVALID_STATE", "Wait override only for WAITING tokens");
         }
         token.setWaitEstimateSeconds(orderMinutes * 60);
-        List<TokenEntity> counterQueue = counterQueueFor(token);
-        int idx = CounterWaitCalculator.indexOnCounter(counterQueue, tokenId);
-        if (idx == 0) {
-            token.setWaitFinalizedAt(Instant.now());
-        } else if (idx > 0) {
-            token.setWaitFinalizedAt(null);
-        }
+        // Restarts the countdown if this customer is at the front; see startFrontTimers.
+        token.setWaitFinalizedAt(null);
         afterQueueMutation(token.getQueueId());
     }
 
@@ -377,15 +471,31 @@ public class TokenService {
         List<TokenEntity> waitingEntities =
                 tokenRepository.findByQueueIdAndStatusOrderBySortScoreAsc(queueId, TokenStatus.WAITING);
         var byCounter = CounterWaitCalculator.groupByAssignedCounter(waitingEntities);
+        List<TokenEntity> atCounter = tokenRepository.findByQueueIdAndStatusInOrderBySortScoreAsc(
+                queueId, List.of(TokenStatus.CALLED, TokenStatus.IN_SERVICE));
+        VisitTiming timing = businessOf(queue).getTiming();
+        var chosen = chosenItems(Stream.concat(waitingEntities.stream(), atCounter.stream())
+                .map(TokenEntity::getId)
+                .toList());
         List<QueueBoardResponse.BoardToken> waiting = waitingEntities.stream()
-                .map(t -> toBoardWaiting(t, byCounter.get(t.getAssignedCounterId())))
+                .map(t -> toBoardWaiting(
+                        t,
+                        waitSeconds(
+                                timing,
+                                t,
+                                byCounter.getOrDefault(t.getAssignedCounterId(), List.of()),
+                                atCounter.stream()
+                                        .filter(c -> Objects.equals(c.getCounterId(), t.getAssignedCounterId()))
+                                        .toList()),
+                        chosen.getOrDefault(t.getId(), List.of())))
                 .toList();
-        List<QueueBoardResponse.BoardToken> called = tokenRepository
-                .findByQueueIdAndStatusOrderBySortScoreAsc(queueId, TokenStatus.CALLED)
-                .stream()
-                .map(this::toBoardCalled)
-                .toList();
-        var counters = counterRepository.findByQueueIdAndActiveTrueOrderByIdAsc(queueId).stream()
+        List<QueueBoardResponse.BoardToken> called = new ArrayList<>();
+        List<QueueBoardResponse.BoardToken> inService = new ArrayList<>();
+        for (TokenEntity t : atCounter) {
+            (t.getStatus() == TokenStatus.IN_SERVICE ? inService : called)
+                    .add(toBoardAtCounter(t, chosen.getOrDefault(t.getId(), List.of())));
+        }
+        var counters = counterRepository.findByQueueIdAndActiveTrueOrderByPositionAscIdAsc(queueId).stream()
                 .map(c -> new QueueBoardResponse.CounterOption(c.getId(), c.getLabel()))
                 .toList();
         return new QueueBoardResponse(
@@ -395,7 +505,9 @@ public class TokenService {
                 queue.getDefaultWaitMinutes(),
                 counters,
                 waiting,
-                called);
+                called,
+                inService,
+                timing);
     }
 
     private TokenEntity loadForCustomer(UUID tokenId, String accessSecret) {
@@ -480,13 +592,73 @@ public class TokenService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TOKEN_NOT_FOUND", "Token not found"));
     }
 
-    private Integer waitRemainingForCustomer(TokenEntity token) {
+    private Integer waitRemainingForCustomer(TokenEntity token, VisitTiming timing) {
         if (token.getStatus() != TokenStatus.WAITING) {
             return null;
         }
-        List<TokenEntity> counterQueue = counterQueueFor(token);
-        int idx = CounterWaitCalculator.indexOnCounter(counterQueue, token.getId());
-        return CounterWaitCalculator.waitRemainingSeconds(counterQueue, idx);
+        List<TokenEntity> atCounter = token.getAssignedCounterId() == null
+                ? List.of()
+                : tokenRepository.findByQueueIdAndStatusInAndCounterIdOrderBySortScoreAsc(
+                        token.getQueueId(),
+                        List.of(TokenStatus.CALLED, TokenStatus.IN_SERVICE),
+                        token.getAssignedCounterId());
+        return waitSeconds(timing, token, counterQueueFor(token), atCounter);
+    }
+
+    private static Integer waitSeconds(
+            VisitTiming timing, TokenEntity token, List<TokenEntity> counterQueue, List<TokenEntity> atCounter) {
+        int index = CounterWaitCalculator.indexOnCounter(counterQueue, token.getId());
+        return switch (timing) {
+            case PREPARE_FIRST -> CounterWaitCalculator.waitRemainingSeconds(counterQueue, index);
+            case TIMED_SERVICE -> CounterWaitCalculator.serviceWaitSeconds(atCounter, counterQueue, index);
+            case CALL_ONLY -> null;
+        };
+    }
+
+    /** Where the order is made first, the clock starts when a customer reaches the front of a line. */
+    private void startFrontTimers(UUID queueId) {
+        QueueEntity queue = queueRepository.findById(queueId).orElseThrow();
+        if (businessOf(queue).getTiming() != VisitTiming.PREPARE_FIRST) {
+            return;
+        }
+        CounterWaitCalculator.groupByAssignedCounter(
+                        tokenRepository.findByQueueIdAndStatusOrderBySortScoreAsc(queueId, TokenStatus.WAITING))
+                .values()
+                .forEach(line -> {
+                    TokenEntity front = line.getFirst();
+                    if (front.getWaitEstimateSeconds() != null && front.getWaitFinalizedAt() == null) {
+                        front.setWaitFinalizedAt(Instant.now());
+                    }
+                });
+    }
+
+    private BusinessEntity businessOf(QueueEntity queue) {
+        return businessRepository.findById(queue.getBusinessId()).orElseThrow();
+    }
+
+    private void saveChoices(UUID tokenId, List<ChoiceRules.Line> lines) {
+        List<TokenChoiceEntity> rows = new ArrayList<>();
+        for (ChoiceRules.Line line : lines) {
+            TokenChoiceEntity row = new TokenChoiceEntity();
+            row.setId(UUID.randomUUID());
+            row.setTokenId(tokenId);
+            row.setChoiceId(line.choice().getId());
+            row.setName(line.choice().getName());
+            row.setPriceMinor(line.choice().getPriceMinor());
+            row.setQuantity(line.quantity());
+            row.setPosition(rows.size());
+            rows.add(row);
+        }
+        tokenChoiceRepository.saveAll(rows);
+    }
+
+    private Map<UUID, List<ChosenItem>> chosenItems(List<UUID> tokenIds) {
+        return tokenChoiceRepository.findByTokenIdInOrderByPositionAsc(tokenIds).stream()
+                .collect(Collectors.groupingBy(
+                        TokenChoiceEntity::getTokenId,
+                        Collectors.mapping(
+                                c -> new ChosenItem(c.getName(), c.getQuantity(), c.getPriceMinor()),
+                                Collectors.toList())));
     }
 
     private List<TokenEntity> counterQueueFor(TokenEntity token) {
@@ -498,15 +670,10 @@ public class TokenService {
                         token.getQueueId(), TokenStatus.WAITING, token.getAssignedCounterId());
     }
 
-    private QueueBoardResponse.BoardToken toBoardWaiting(TokenEntity t, List<TokenEntity> counterQueue) {
-        List<TokenEntity> queue =
-                counterQueue != null ? counterQueue : new ArrayList<>();
-        int idx = CounterWaitCalculator.indexOnCounter(queue, t.getId());
+    private QueueBoardResponse.BoardToken toBoardWaiting(
+            TokenEntity t, Integer remaining, List<ChosenItem> choices) {
         Integer orderMin =
                 t.getWaitEstimateSeconds() != null ? t.getWaitEstimateSeconds() / 60 : null;
-        Integer remaining = idx >= 0
-                ? CounterWaitCalculator.waitRemainingSeconds(queue, idx)
-                : null;
         return new QueueBoardResponse.BoardToken(
                 t.getId(),
                 t.getDisplayNumber(),
@@ -518,10 +685,11 @@ public class TokenService {
                 false,
                 orderMin,
                 remaining,
-                counterLabel(t.getAssignedCounterId()));
+                counterLabel(t.getAssignedCounterId()),
+                choices);
     }
 
-    private QueueBoardResponse.BoardToken toBoardCalled(TokenEntity t) {
+    private QueueBoardResponse.BoardToken toBoardAtCounter(TokenEntity t, List<ChosenItem> choices) {
         return new QueueBoardResponse.BoardToken(
                 t.getId(),
                 t.getDisplayNumber(),
@@ -532,11 +700,15 @@ public class TokenService {
                 null,
                 t.getVerifiedAt() != null,
                 null,
-                null,
-                counterLabel(t.getCounterId()));
+                t.getStatus() == TokenStatus.IN_SERVICE
+                        ? CounterWaitCalculator.serviceRemainingSeconds(t)
+                        : null,
+                counterLabel(t.getCounterId()),
+                choices);
     }
 
     private void afterQueueMutation(UUID queueId) {
+        startFrontTimers(queueId);
         try {
             projectionService.onQueueChanged(queueId);
         } catch (Exception ex) {

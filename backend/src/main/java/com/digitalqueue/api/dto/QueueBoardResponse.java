@@ -2,6 +2,7 @@ package com.digitalqueue.api.dto;
 
 import com.digitalqueue.domain.QueueStatus;
 import com.digitalqueue.domain.TokenStatus;
+import com.digitalqueue.domain.VisitTiming;
 import java.util.List;
 import java.util.UUID;
 
@@ -12,7 +13,9 @@ public record QueueBoardResponse(
         Integer defaultWaitMinutes,
         List<CounterOption> counters,
         List<BoardToken> waiting,
-        List<BoardToken> called
+        List<BoardToken> called,
+        List<BoardToken> inService,
+        VisitTiming timing
 ) {
     public record CounterOption(UUID counterId, String label) {}
 
@@ -27,6 +30,7 @@ public record QueueBoardResponse(
             boolean verified,
             Integer orderMinutes,
             Integer waitRemainingSeconds,
-            String assignedCounterLabel
+            String assignedCounterLabel,
+            List<ChosenItem> choices
     ) {}
 }
