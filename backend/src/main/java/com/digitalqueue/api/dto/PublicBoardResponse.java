@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * The board anyone can read without signing in (TV, home page, live stream).
- * Lists only what those screens show. Never add customer names, service notes or token ids here.
+ * Lists only what those screens show. Never add customer names, orders, service notes or token ids here.
  */
 public record PublicBoardResponse(
         UUID queueId,

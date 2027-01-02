@@ -34,6 +34,9 @@ management:
       enabled: true
 
 digital-queue:
+  signup:
+    # Blank keeps sign-up closed.
+    invite-code: ${INVITE_CODE:}
   kafka:
     enabled: false
   staff:

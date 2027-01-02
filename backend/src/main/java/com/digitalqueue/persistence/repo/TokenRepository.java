@@ -57,6 +57,16 @@ public interface TokenRepository extends JpaRepository<TokenEntity, UUID> {
     long countAheadOnAssignedCounter(
             @Param("queueId") UUID queueId, @Param("counterId") UUID counterId, @Param("sortScore") long sortScore);
 
+    List<TokenEntity> findByQueueIdAndStatusInAndCounterIdOrderBySortScoreAsc(
+            UUID queueId, List<TokenStatus> statuses, UUID counterId);
+
+    /** Queues where someone at the front may be due a call. */
+    @Query("""
+            select distinct t.queueId from TokenEntity t
+            where t.status = com.digitalqueue.domain.TokenStatus.WAITING and t.waitFinalizedAt is not null
+            """)
+    List<UUID> findQueueIdsWithRunningTimers();
+
     Optional<TokenEntity> findByQueueIdAndPhoneHashAndStatusIn(
             UUID queueId, String phoneHash, List<TokenStatus> statuses);
 }

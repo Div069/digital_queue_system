@@ -36,10 +36,15 @@ Or: `powershell -ExecutionPolicy Bypass -File scripts\dev-up.ps1`
 
 | Screen | Route |
 |--------|--------|
-| Join | `/join` |
-| Staff | `/staff` (`staff` / `staff-dev`) |
-| TV | `/tv` |
-| Entrance QR | `/admin` → links to `/join` |
+| Front page for business owners | `/` |
+| Set up a business | `/setup` (invite code `local-invite`) |
+| Owner dashboard and sign-in | `/dashboard` |
+| Queue board, owners and staff | `/dashboard/queue` |
+| A business's page, where customers join or order | `/b/<business>` |
+| A business's TV display | `/b/<business>/tv` |
+
+The demo business is at `/b/demo`. Its logins are `admin` / `admin-dev` (owner) and `staff` / `staff-dev`.
+The older `/join`, `/staff`, `/tv`, `/admin` and `/token/…` links still work and go to the matching new pages.
 
 UI lives in `backend/src/main/resources/static/ui/` (served by Spring Boot; no npm required).
 

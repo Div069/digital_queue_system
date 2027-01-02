@@ -1,5 +1,6 @@
 package com.digitalqueue.service;
 
+import com.digitalqueue.domain.TokenStatus;
 import com.digitalqueue.persistence.entity.TokenEntity;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -62,5 +63,38 @@ public final class CounterWaitCalculator {
             total += orderSeconds;
         }
         return total;
+    }
+
+    /**
+     * Wait when the work happens at the counter: what's left for the people already there, plus
+     * everyone ahead in line. Null until all of them have a time.
+     */
+    public static Integer serviceWaitSeconds(List<TokenEntity> atCounter, List<TokenEntity> counterQueue, int index) {
+        if (index < 0 || index >= counterQueue.size()) {
+            return null;
+        }
+        int total = 0;
+        for (TokenEntity t : atCounter) {
+            Integer left = serviceRemainingSeconds(t);
+            if (left == null) {
+                return null;
+            }
+            total += left;
+        }
+        for (TokenEntity t : counterQueue.subList(0, index)) {
+            if (t.getWaitEstimateSeconds() == null) {
+                return null;
+            }
+            total += t.getWaitEstimateSeconds();
+        }
+        return total;
+    }
+
+    /** Counts down once the service has started; before that it's the full time. */
+    public static Integer serviceRemainingSeconds(TokenEntity t) {
+        if (t.getWaitEstimateSeconds() == null || t.getStatus() != TokenStatus.IN_SERVICE) {
+            return t.getWaitEstimateSeconds();
+        }
+        return TimerMath.remainingSeconds(t.getWaitEstimateSeconds(), t.getVerifiedAt());
     }
 }

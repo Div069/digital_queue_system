@@ -58,20 +58,56 @@ function staffAuth() {
   return sessionStorage.getItem(DQ.STAFF_KEY);
 }
 
-function adminAuth() {
-  return sessionStorage.getItem(DQ.ADMIN_KEY);
+/** UTF-8 safe, so passwords can use any characters. */
+function basicHeader(user, pass) {
+  const bytes = new TextEncoder().encode(user + ":" + pass);
+  return "Basic " + btoa(String.fromCharCode(...bytes));
 }
 
-function basicHeader(user, pass) {
-  return "Basic " + btoa(user + ":" + pass);
+/** A request as the signed-in owner or staff member. */
+function asStaff(method, path, body) {
+  return dqFetch("/api/v1" + path, {
+    method,
+    headers: {
+      Authorization: staffAuth(),
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
 }
 
 const api = {
-  enroll(queueId, displayName, phone, serviceNote) {
+  signUp(details) {
+    return dqFetch("/api/v1/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(details),
+    });
+  },
+  /** Signed-in people also see their own business before it goes live. */
+  business(slug) {
+    return dqFetch(`/api/v1/businesses/${encodeURIComponent(slug)}`, {
+      headers: staffAuth() ? { Authorization: staffAuth() } : {},
+    });
+  },
+  me(authorizationHeader) {
+    return dqFetch("/api/v1/staff/me", { headers: { Authorization: authorizationHeader || staffAuth() } });
+  },
+  setup: () => asStaff("GET", "/admin/business"),
+  saveBusiness: (details) => asStaff("PUT", "/admin/business", details),
+  saveQuestions: (questions) => asStaff("PUT", "/admin/business/questions", { questions }),
+  saveCounters: (counters) => asStaff("PUT", "/admin/business/counters", { counters }),
+  goLive: () => asStaff("POST", "/admin/business/go-live"),
+  setAccepting: (accepting) => asStaff("POST", "/admin/business/accepting", { accepting }),
+  addStaff: (username, password) => asStaff("POST", "/admin/staff", { username, password }),
+  removeStaff: (id) => asStaff("DELETE", `/admin/staff/${id}`),
+  /** action: arrive, finish or no-show */
+  visit: (tokenId, action) => asStaff("POST", `/staff/tokens/${tokenId}/${action}`),
+  enroll(queueId, details) {
     return dqFetch(`/api/v1/queues/${queueId}/tokens`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ displayName, phone, serviceNote }),
+      body: JSON.stringify(details),
       timeoutMs: DQ.ENROLL_TIMEOUT_MS || 35000,
     });
   },
@@ -104,75 +140,12 @@ const api = {
       headers: { "X-Customer-Access-Secret": secret },
     });
   },
-  board(queueId, authorizationHeader) {
-    const auth = authorizationHeader || staffAuth();
-    return dqFetch(`/api/v1/staff/queues/${queueId}/board`, {
-      headers: { Authorization: auth },
-    });
-  },
-  clearQueue(queueId) {
-    return dqFetch(`/api/v1/staff/queues/${queueId}/clear`, {
-      method: "POST",
-      headers: { Authorization: staffAuth() },
-    });
-  },
-  callNext(queueId, counterId) {
-    return dqFetch(`/api/v1/staff/queues/${queueId}/call-next`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: staffAuth(),
-      },
-      body: JSON.stringify({ counterId }),
-    });
-  },
-  setAssignedCounter(tokenId, counterId) {
-    return dqFetch(`/api/v1/staff/tokens/${tokenId}/assigned-counter`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: staffAuth(),
-      },
-      body: JSON.stringify({ counterId }),
-    });
-  },
-  publishWait(tokenId, minutes) {
-    return dqFetch(`/api/v1/staff/tokens/${tokenId}/publish-wait`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: staffAuth(),
-      },
-      body: JSON.stringify({ minutes }),
-    });
-  },
-  verifyCustomerCode(code) {
-    return dqFetch(`/api/v1/staff/verify-code`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: staffAuth(),
-      },
-      body: JSON.stringify({ code: String(code).trim().toUpperCase() }),
-    });
-  },
-  getCounterCount(queueId, authorizationHeader) {
-    const auth = authorizationHeader || adminAuth();
-    return dqFetch(`/api/v1/admin/queues/${queueId}/counters/count`, {
-      headers: { Authorization: auth },
-    });
-  },
-  setCounterCount(queueId, count, authorizationHeader) {
-    const auth = authorizationHeader || adminAuth();
-    return dqFetch(`/api/v1/admin/queues/${queueId}/counters/count`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: auth,
-      },
-      body: JSON.stringify({ count }),
-    });
-  },
+  board: (queueId) => asStaff("GET", `/staff/queues/${queueId}/board`),
+  clearQueue: (queueId) => asStaff("POST", `/staff/queues/${queueId}/clear`),
+  callNext: (queueId, counterId) => asStaff("POST", `/staff/queues/${queueId}/call-next`, { counterId }),
+  setAssignedCounter: (tokenId, counterId) => asStaff("POST", `/staff/tokens/${tokenId}/assigned-counter`, { counterId }),
+  publishWait: (tokenId, minutes) => asStaff("POST", `/staff/tokens/${tokenId}/publish-wait`, { minutes }),
+  verifyCustomerCode: (code) => asStaff("POST", "/staff/verify-code", { code: String(code).trim().toUpperCase() }),
   streamUrl(queueId) {
     return DQ.API_BASE + `/api/v1/queues/${queueId}/stream`;
   },

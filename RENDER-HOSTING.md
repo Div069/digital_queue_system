@@ -69,6 +69,7 @@ SPRING_DATASOURCE_PASSWORD=...
 | `REDIS_URL` | from Upstash (full URL) |
 | `STAFF_PASSWORD` | pick a strong password (not `staff-dev`) |
 | `ADMIN_PASSWORD` | pick a strong password |
+| `INVITE_CODE` | code owners need to sign up; leave it out to keep sign-up closed |
 | `PHONE_PEPPER` | long random string |
 | `CLAIM_HMAC_SECRET` | long random string |
 
@@ -81,9 +82,10 @@ SPRING_DATASOURCE_PASSWORD=...
 1. **Logs** tab: look for `Started DigitalQueueApplication` and no Flyway errors.
 2. Open: `https://YOUR-SERVICE.onrender.com/actuator/health` → should be `{"status":"UP"}` (or UP with DB).
 3. App URL: `https://YOUR-SERVICE.onrender.com/`
-4. Staff: `/staff` with `staff` / **your STAFF_PASSWORD**
+4. Demo business: `/dashboard` with `admin` / **your ADMIN_PASSWORD** (owner) or `staff` / **your STAFF_PASSWORD**
+5. New businesses: `/setup` with your `INVITE_CODE`
 
-**QR / join link:** `/admin` uses `location.origin` — on Render it becomes your `https://....onrender.com/join`.
+**QR code:** `/dashboard/qr` uses `location.origin` — on Render it becomes your `https://....onrender.com/b/<business>`.
 
 ---
 
@@ -105,7 +107,7 @@ SPRING_DATASOURCE_PASSWORD=...
 | `Connection refused` to DB | Use **Internal** Postgres URL; same region as web service. |
 | Redis errors | Check `REDIS_URL` from Upstash; use TLS URL if provided. |
 | `BindException` / port | Do not set port yourself — Render sets `PORT`; profile `render` uses it. |
-| Flyway failed | Empty DB should migrate V1–V8; if broken, reset Render Postgres or create new DB. |
+| Flyway failed | Empty DB should migrate V1–V10; if broken, reset Render Postgres or create new DB. |
 
 ---
 

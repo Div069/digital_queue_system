@@ -25,6 +25,8 @@ management:
       show-details: when_authorized
 
 digital-queue:
+  signup:
+    invite-code: local-invite
   staff:
     username: staff
     password: staff-dev

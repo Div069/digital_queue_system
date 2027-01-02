@@ -10,6 +10,7 @@ import com.digitalqueue.persistence.repo.TokenRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,8 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @org.springframework.context.annotation.Profile("local")
 public class CounterManagementService {
-
-    private static final List<TokenStatus> COUNTER_PIPELINE = List.of(TokenStatus.WAITING, TokenStatus.CALLED);
 
     private final CounterRepository counterRepository;
     private final TokenRepository tokenRepository;
@@ -44,14 +43,14 @@ public class CounterManagementService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_COUNT", "Counter count must be 1–12");
         }
         long pipeline = tokenRepository.countByQueueIdAndStatusIn(
-                queueId, List.of(TokenStatus.WAITING, TokenStatus.CALLED));
+                queueId, TokenStatus.ACTIVE);
         if (pipeline > 0) {
             throw new ApiException(
                     HttpStatus.CONFLICT,
                     "PIPELINE_NOT_EMPTY",
                     "Finish or clear all waiting/called customers before changing counter count");
         }
-        List<CounterEntity> existing = counterRepository.findByQueueIdAndActiveTrueOrderByIdAsc(queueId);
+        List<CounterEntity> existing = counterRepository.findByQueueIdAndActiveTrueOrderByPositionAscIdAsc(queueId);
         int active = existing.size();
         if (desiredCount > active) {
             for (int n = active + 1; n <= desiredCount; n++) {
@@ -60,6 +59,7 @@ public class CounterManagementService {
                 c.setQueueId(queueId);
                 c.setLabel("Counter " + n);
                 c.setActive(true);
+                c.setPosition(n);
                 counterRepository.save(c);
             }
         } else if (desiredCount < active) {
@@ -73,24 +73,30 @@ public class CounterManagementService {
 
     /**
      * Initial assignment only — never moves customers already allocated to a counter.
-     * Picks the counter with the fewest people ahead (WAITING + CALLED on that line); ties rotate.
+     * Picks the counter with the fewest people on its line that can handle what they chose; ties rotate.
      */
     @Transactional
-    public void assignCounterForNewToken(UUID queueId, UUID tokenId) {
+    public void assignCounterForNewToken(UUID queueId, UUID tokenId, Predicate<UUID> canHandle) {
         queueRepository.findByIdForUpdate(queueId);
         TokenEntity token = tokenRepository.findById(tokenId).orElse(null);
         if (token == null || token.getStatus() != TokenStatus.WAITING || token.getAssignedCounterId() != null) {
             return;
         }
-        List<CounterEntity> counters = counterRepository.findByQueueIdAndActiveTrueOrderByIdAsc(queueId);
+        List<CounterEntity> counters = counterRepository.findByQueueIdAndActiveTrueOrderByPositionAscIdAsc(queueId).stream()
+                .filter(c -> canHandle.test(c.getId()))
+                .toList();
         if (counters.isEmpty()) {
-            return;
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "NO_COUNTER",
+                    "No single counter here handles all of that. Choose fewer things now, and join again for the"
+                            + " rest after you've been seen.");
         }
         long minLoad = Long.MAX_VALUE;
         List<CounterEntity> tied = new ArrayList<>();
         for (CounterEntity counter : counters) {
             long load = tokenRepository.countByQueueIdAndStatusInAndAssignedCounterId(
-                    queueId, COUNTER_PIPELINE, counter.getId());
+                    queueId, TokenStatus.ACTIVE, counter.getId());
             if (load < minLoad) {
                 minLoad = load;
                 tied.clear();

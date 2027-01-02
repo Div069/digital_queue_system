@@ -10,11 +10,13 @@
 
 | Who | URL | Login |
 |-----|-----|--------|
-| Customer join | `http://127.0.0.1:8080/join` | None |
-| Customer token (after join) | `/token/<uuid>` | Secret in browser (auto) |
-| Staff | `/staff` | `staff` / `staff-dev` (in-app form, not browser popup) |
-| TV | `/tv` | None |
-| Entrance QR | `/admin` | None — print QR → opens `/join` |
+| Front page for owners | `http://127.0.0.1:8080/` | None |
+| Set up a business | `/setup` | Invite code `local-invite` |
+| Owner dashboard (menu, counters, staff, QR) | `/dashboard` | `admin` / `admin-dev` for the demo, or your own |
+| Queue board | `/dashboard/queue` | Owner login, or `staff` / `staff-dev` |
+| Customer page (join or order) | `/b/demo` | None |
+| Customer ticket | `/b/demo/ticket/<uuid>` | Secret in browser (auto) |
+| TV | `/b/demo/tv` | None |
 
 **Start / stop:**
 
@@ -27,6 +29,15 @@ cd ~/Projects/digital-queue-system
 ---
 
 ## 2. Happy-path story (tell this in an interview)
+
+Every queue belongs to a business. An owner signs up, edits what customers choose (menu, services, payment
+methods), says which counter handles what, goes live and prints the QR. The business type only pre-fills this.
+
+How a visit runs is a per-business setting (`VisitTiming`):
+
+- `PREPARE_FIRST` (café, and the demo): the steps below. Menu times are filled in automatically.
+- `TIMED_SERVICE` (hairdresser): the code starts the service (`IN_SERVICE`) and staff press **Finish** at the end.
+- `CALL_ONLY` (shop): no times, staff just call the next person.
 
 1. **Customer** scans QR → **Join** → name, **service note** (what they need), phone → gets token **A-7**.
 2. System assigns a **counter** (1…N). Customer sees “timer starts shortly” until staff set **order minutes** for the head of that counter line.
@@ -53,8 +64,8 @@ digital-queue-system/
     │   ├── service/CallNextJdbc.java   # SKIP LOCKED call-next
     │   └── config/LocalSecurityConfig.java   # staff basic auth; customers public
     └── src/main/resources/
-        ├── static/ui/            # ★ SPA (home, join, token, staff, tv, admin)
-        └── db/migration/         # V1…V8 schema (Flyway)
+        ├── static/ui/            # ★ SPA (front page, setup, dashboard, business pages)
+        └── db/migration/         # V1…V10 schema (Flyway)
 ```
 
 **Ignore for MVP demo:** `frontend/` (old Next.js experiment), `DOCUMENTATION.md` (long design doc; can skim later).
@@ -65,7 +76,7 @@ digital-queue-system/
 
 | Idea | Where |
 |------|--------|
-| **Token** | One customer visit today (`A-7`), status: WAITING → CALLED → SERVED |
+| **Token** | One customer visit today (`A-7`), status: WAITING → CALLED → (IN_SERVICE) → SERVED |
 | **Order min** | Staff input = prep time *for that person only* (`wait_estimate_seconds`) |
 | **Displayed wait** | Computed in `CounterWaitCalculator` (not stored as one big number) |
 | **Verification code** | Derived from `claim.id` so customer phone always shows same code as staff expects |
@@ -100,7 +111,10 @@ Details: `backend/API.md` (trimmed list; code is source of truth).
 - **token** — customer row (status, sort_score, assigned_counter_id, service_note, wait fields)
 - **claim** — active when CALLED (verification hash)
 - **counter** — Counter 1, 2, 3…
-- **queue** — demo queue UUID in `config.js` matches seed migration
+- **queue** — one per business
+- **business**, **staff_user** — each login belongs to one business; `CurrentBusiness` checks every staff/owner request
+- **question**, **choice** — what customers pick; **counter_choice** — what each counter is limited to
+- **token_choice** — what one customer picked, with the name and price at that moment
 
 ---
 
@@ -108,9 +122,10 @@ Details: `backend/API.md` (trimmed list; code is source of truth).
 
 All in `backend/src/main/resources/static/ui/`:
 
-- `js/config.js` — `QUEUE_ID`, `PROJECT_NAME`, cache version
+- `js/config.js` — `PROJECT_NAME`, `DEMO_SLUG`, storage keys
 - `js/api.js` — `dqFetch`, staff/customer calls
-- `js/app.js` — screens by path: `/join`, `/staff`, etc. (server side: `UI_ROUTES` in `WebConfig`)
+- `js/app.js` — routing, customer pages, queue board and TV (server side: `UI_ROUTES` in `WebConfig`)
+- `js/owner.js` — sign-up, setup and dashboard
 
 ---
 
@@ -123,7 +138,7 @@ All in `backend/src/main/resources/static/ui/`:
 1. **Web service** — run `digital-queue-backend.jar`, profile `local` or new `render` profile.
 2. **Postgres + Redis** — Render managed DBs or keep Kafka optional (may disable Kafka consumer for tiny deploy).
 3. **Bind** — `server.address: 0.0.0.0`, `PORT` from env (not only `127.0.0.1`).
-4. **QR** — `/admin` builds join URL from `location.origin` → on Render becomes `https://your-app.onrender.com/join`.
+4. **QR** — `/dashboard/qr` builds the page URL from `location.origin` → on Render becomes `https://your-app.onrender.com/b/<business>`.
 5. **HTTPS** — required for Web Push and notifications on phones.
 
 Before production: rotate `digital-queue.staff/admin` passwords and crypto peppers in env vars.
@@ -144,6 +159,6 @@ Before production: rotate `digital-queue.staff/admin` passwords and crypto peppe
 | Symptom | Fix |
 |---------|-----|
 | Site can’t be reached | `./scripts/dev-up.sh` |
-| Browser “Sign in” popup | Use `/staff` form; hard refresh once |
+| Browser “Sign in” popup | Use the `/dashboard` form; hard refresh once |
 | Docker unpause fails | `docker compose down && docker compose up -d` |
 | Old UI | Hard refresh `Cmd+Shift+R` on the page |
