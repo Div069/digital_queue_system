@@ -45,6 +45,21 @@ function plural(n, one, many) {
   return n + " " + (n === 1 ? one : many);
 }
 
+/** Prices are kept in paise. */
+function money(minor) {
+  return "₹" + (minor / 100).toLocaleString("en-IN", { minimumFractionDigits: minor % 100 ? 2 : 0, maximumFractionDigits: 2 });
+}
+
+/** Null when nothing chosen has a price. */
+function orderTotal(items) {
+  const priced = items.filter((i) => i.priceMinor != null);
+  return priced.length ? priced.reduce((sum, i) => sum + i.priceMinor * i.quantity, 0) : null;
+}
+
+function itemText(i) {
+  return escHtml((i.quantity > 1 ? i.quantity + " × " : "") + i.name);
+}
+
 /** The QR library comes from a CDN; the screens still work if it is blocked. */
 function drawQr(box, text, size) {
   if (!box) return;
@@ -104,9 +119,14 @@ function openDialog({ title, body, confirm, cancel = "Cancel", danger }, onSubmi
   d.showModal();
 }
 
-function topBar(links) {
+/** Customer pages carry the business's name; everything else carries the product's. */
+function topBar(links, business) {
   return `<header class="bar">
-    <a class="brand" href="/">${DQ.PROJECT_NAME}</a>
+    ${
+      business
+        ? `<a class="brand" href="/b/${escHtml(business.slug)}">${escHtml(business.name)}</a>`
+        : `<a class="brand" href="/">${DQ.PROJECT_NAME}</a>`
+    }
     <nav class="bar-links">${links || ""}</nav>
   </header>`;
 }
@@ -125,8 +145,8 @@ function every(ms, fn) {
   onLeave(() => clearInterval(id));
 }
 
-function streamBoard(onBoard) {
-  const sse = new EventSource(api.streamUrl(DQ.QUEUE_ID));
+function streamBoard(queueId, onBoard) {
+  const sse = new EventSource(api.streamUrl(queueId));
   sse.addEventListener("board", (ev) => onBoard(JSON.parse(ev.data)));
   onLeave(() => sse.close());
 }
@@ -139,19 +159,37 @@ function route() {
   if (location.hash.startsWith("#/") || location.pathname.startsWith("/ui/")) {
     history.replaceState(null, "", "/" + location.hash.replace(/^#\/?/, ""));
   }
-  const [page, ...rest] = location.pathname.slice(1).split("/");
-  const screens = {
-    join: ["", "Join the queue", renderJoin],
-    token: ["", "Your number", () => renderToken(rest.join("/"))],
-    staff: ["", "Staff board", renderStaff],
-    tv: ["tv on-enamel", "Now serving", renderTv],
-    admin: ["", "Entrance QR", renderAdmin],
-  };
-  const [bodyClass, title, render] = screens[page] || ["home on-enamel", "", renderHome];
+  const old = location.pathname.match(/^\/(join|tv|staff|admin|token)(?:\/(.*))?$/);
+  if (old) {
+    const demo = "/b/" + DQ.DEMO_SLUG;
+    const now = { join: demo, tv: demo + "/tv", staff: "/dashboard/queue", admin: "/dashboard", token: demo + "/ticket/" + old[2] };
+    history.replaceState(null, "", now[old[1]]);
+  }
+  const [page, first, second, third] = location.pathname.slice(1).split("/");
+  let screen = ["home on-enamel", "", renderHome];
+  if (page === "setup") screen = ["", "Set up your business", () => renderSetup(first)];
+  if (page === "dashboard") screen = ["", "Dashboard", () => renderDashboard(first)];
+  if (page === "b" && first) {
+    screen = ["", "", () => renderBusiness(first)];
+    if (second === "tv") screen = ["tv on-enamel", "Now serving", () => renderTv(first)];
+    if (second === "ticket") screen = ["", "Your number", () => renderTicket(first, third)];
+  }
+  const [bodyClass, title, render] = screen;
   document.body.className = bodyClass;
-  document.title = title ? title + " | " + DQ.PROJECT_NAME : DQ.PROJECT_NAME;
+  setTitle(title);
   window.scrollTo(0, 0);
   render();
+}
+
+function setTitle(title) {
+  document.title = title ? title + " | " + DQ.PROJECT_NAME : DQ.PROJECT_NAME;
+}
+
+/** False once the person has moved to another screen; check it after waiting on the network. */
+function screenGuard() {
+  let here = true;
+  onLeave(() => (here = false));
+  return () => here;
 }
 
 function navigate(path) {
@@ -169,67 +207,116 @@ document.addEventListener("click", (e) => {
   navigate(link.getAttribute("href"));
 });
 
-/* ---------- Home ---------- */
+/* ---------- Home: for business owners ---------- */
+
+const EXAMPLES = {
+  CAFE: { label: "Café", number: "A-14", items: ["2 × Filter coffee", "Veg sandwich"], note: "Ready in about 8 minutes" },
+  SALON: { label: "Hairdresser", number: "A-6", items: ["Haircut", "Beard trim"], note: "Chair 1 in about 25 minutes" },
+  MART: { label: "Shop", number: "A-31", items: ["Paying by UPI"], note: "Counter 2, 3 people ahead" },
+};
 
 function renderHome() {
   app.innerHTML = `
-    ${topBar(`<a href="/staff">Staff board</a><a href="/tv">TV display</a><a href="/admin">Entrance QR</a>`)}
+    ${topBar(`<a href="/dashboard">${staffAuth() ? "Your dashboard" : "Sign in"}</a>`)}
     <main>
       <div class="hero">
         <div>
-          <h1>Get a number. <span>Wait anywhere.</span></h1>
-          <p class="lead">Join the line from your phone, watch your wait, and come up when you’re called. No app to install.</p>
-          <a class="btn btn-ticket btn-big" href="/join">Join the queue</a>
+          <h1>Your queue, on their phones.</h1>
+          <p class="lead">Set up your business once. Customers scan your QR code, choose what they need and wait wherever they like.</p>
+          <a class="btn btn-ticket btn-big" href="/setup">Set up your business</a>
         </div>
-        <div class="dispenser">
-          <div class="slot"></div>
-          <div class="feed">
-            <div class="ticket" id="homeTicket" aria-live="polite" hidden></div>
+        <div>
+          <div class="dispenser">
+            <div class="slot"></div>
+            <div class="feed" id="sample" aria-live="polite"></div>
           </div>
+          <fieldset class="sample-pick">
+            <legend class="visually-hidden">Show an example ticket for</legend>
+            ${Object.entries(EXAMPLES)
+              .map(([type, e], i) => `<label><input type="radio" name="sample" value="${type}" ${i ? "" : "checked"}><span>${e.label}</span></label>`)
+              .join("")}
+          </fieldset>
         </div>
       </div>
       <ol class="steps">
-        <li><span class="number" aria-hidden="true">1</span><h2>Say what you need</h2><p>Your name, mobile number and order or service.</p></li>
-        <li><span class="number" aria-hidden="true">2</span><h2>Watch your place</h2><p>Your phone shows who’s ahead and the time left.</p></li>
-        <li><span class="number" aria-hidden="true">3</span><h2>Show your code</h2><p>When you’re called, give the code to staff at the counter.</p></li>
+        <li><span class="number" aria-hidden="true">1</span><h2>Add what you offer</h2><p>A menu, your services or how people pay. Say which counter handles what.</p></li>
+        <li><span class="number" aria-hidden="true">2</span><h2>Put up your QR code</h2><p>It opens your own page. Customers choose, join and get a number.</p></li>
+        <li><span class="number" aria-hidden="true">3</span><h2>Call the next number</h2><p>Staff see every order and call people from one board.</p></li>
       </ol>
     </main>`;
-
-  const ticket = document.getElementById("homeTicket");
-  async function refresh() {
-    let html;
-    try {
-      const b = await api.displayBoard(DQ.QUEUE_ID);
-      const now = b.called[0];
-      const waiting = b.waiting.length ? plural(b.waiting.length, "person", "people") + " waiting" : "No one waiting";
-      html = now
-        ? `<p>Now serving</p><p class="number">${escHtml(now.displayNumber)}</p><p>${escHtml(now.assignedCounterLabel || "")}</p><hr class="tear"><p>${waiting}</p>`
-        : `<p>In line right now</p><p class="number">${b.waiting.length}</p><p>${b.waiting.length ? "waiting to be called" : "Join now and you’re first"}</p>`;
-    } catch (_) {
-      html = `<p>Your number</p><p class="number">A-?</p><p>Join to get yours</p>`;
-    }
-    if (!ticket.isConnected) return;
-    if (ticket.innerHTML !== html) ticket.innerHTML = html;
-    ticket.hidden = false;
-  }
-  refresh();
-  every(DQ_POLL_MS, refresh);
+  const sample = document.getElementById("sample");
+  const show = (type) => {
+    const e = EXAMPLES[type];
+    sample.innerHTML = `<div class="ticket"><p>Your number</p><p class="number">${e.number}</p>${e.items.map((i) => `<p><strong>${i}</strong></p>`).join("")}<hr class="tear"><p>${e.note}</p></div>`;
+  };
+  show("CAFE");
+  app.querySelector(".sample-pick").onchange = (e) => show(e.target.value);
 }
 
-/* ---------- Join ---------- */
+/* ---------- A business's own page ---------- */
 
-function renderJoin() {
+/** Loads the business or explains why it can't; resolves to null in that case or if the person left. */
+async function loadBusiness(slug) {
+  const here = screenGuard();
+  try {
+    const b = await api.business(slug);
+    return here() ? b : null;
+  } catch (ex) {
+    if (here()) {
+      app.innerHTML = `${topBar()}<main class="page login">
+        <h1 class="page-title">${ex.status === 404 ? "No business here" : "This page didn’t load"}</h1>
+        <p class="lead">${ex.status === 404 ? "Check the address, or scan the QR code again. The business may not be open for tickets yet." : escHtml(ex.message)}</p>
+      </main>`;
+    }
+    return null;
+  }
+}
+
+function choiceHtml(q, c) {
+  const name = `<span class="choice-name">${escHtml(c.name)}${c.available ? "" : "<small>Not available</small>"}</span>
+    ${c.priceMinor != null ? `<span class="choice-price">${money(c.priceMinor)}</span>` : ""}`;
+  const off = c.available ? "" : "disabled";
+  if (q.multiple && q.quantities) {
+    return `<div class="choice ${off}">${name}
+      <span class="stepper">
+        <button type="button" data-step="-1" aria-label="One less ${escHtml(c.name)}" ${off}>−</button>
+        <input type="number" inputmode="numeric" min="0" max="20" value="0" data-choice="${c.id}" aria-label="How many ${escHtml(c.name)}" ${off} />
+        <button type="button" data-step="1" aria-label="One more ${escHtml(c.name)}" ${off}>+</button>
+      </span></div>`;
+  }
+  return `<label class="choice ${off}"><input type="${q.multiple ? "checkbox" : "radio"}" name="q-${q.id}" data-choice="${c.id}" ${off} />${name}</label>`;
+}
+
+async function renderBusiness(slug) {
+  app.innerHTML = `${topBar()}<main class="page"><p>Loading…</p></main>`;
+  const b = await loadBusiness(slug);
+  if (!b) return;
+  setTitle(b.name);
+  const asks = b.questions.length > 0;
+  const joinWords = b.type === "CAFE" ? "Place my order" : "Get my number";
+  const savedTicket = localStorage.getItem(DQ.TICKET_PREFIX + b.slug);
+  const open = b.live && b.accepting;
+  const line = b.waiting ? plural(b.waiting, "person", "people") + " waiting right now." : "No one is waiting right now.";
+
   app.innerHTML = `
-    ${topBar()}
+    ${topBar("", b)}
     <main class="page join">
       <div>
-        <h1 class="page-title">Join the queue</h1>
-        <p class="lead">Fill this in and your number appears on this screen.</p>
-        <form id="joinForm">
+        <h1 class="page-title">${escHtml(b.name)}</h1>
+        <p class="lead">${!b.live ? "This is a preview. Customers can’t see it until you go live." : open ? line : "Not taking new tickets right now. Please check with staff."}</p>
+        ${savedTicket ? `<p class="notice">You already have a ticket here. <a href="/b/${escHtml(b.slug)}/ticket/${escHtml(savedTicket)}">Open my ticket</a></p>` : ""}
+        ${b.live && !open ? "" : `<form id="joinForm">
+          ${b.questions
+            .map(
+              (q) => `<fieldset class="question" data-question="${q.id}">
+            <legend>${escHtml(q.prompt)}${q.required ? "" : " <small>Optional</small>"}</legend>
+            ${q.choices.map((c) => choiceHtml(q, c)).join("")}
+          </fieldset>`
+            )
+            .join("")}
           <label class="field">
-            <span>What do you need?</span>
-            <textarea name="service" required rows="3" maxlength="500" placeholder="Haircut and colour, table for 4, document pickup" class="input"></textarea>
-            <small>Staff use this to estimate your time.</small>
+            <span>${asks ? "Anything to add? <small>Optional</small>" : "What do you need?"}</span>
+            <textarea name="service" ${asks ? "" : "required"} rows="${asks ? 2 : 3}" maxlength="500" class="input"></textarea>
           </label>
           <label class="field">
             <span>Your name</span>
@@ -237,50 +324,88 @@ function renderJoin() {
           </label>
           <label class="field">
             <span>Mobile number</span>
-            <input name="phone" required type="tel" inputmode="tel" autocomplete="tel" minlength="10" maxlength="20" class="input" id="joinPhone" />
-            <small>Lost this page? Join again with the same number to get your place back.</small>
+            <input name="phone" required type="tel" inputmode="tel" autocomplete="tel" minlength="10" maxlength="20" class="input" />
+            <small>One ticket per number.</small>
           </label>
           <p id="joinErr" class="error" role="alert" hidden></p>
-          <button type="submit" id="joinBtn" class="btn btn-solid btn-big btn-wide">Get my number</button>
-        </form>
+          <p class="order-total" id="orderTotal" aria-live="polite" hidden></p>
+          <button type="submit" id="joinBtn" class="btn btn-solid btn-big btn-wide" ${open ? "" : "disabled"}>${joinWords}</button>
+        </form>`}
       </div>
       <aside class="ticket preview" aria-hidden="true">
         <p>Your number</p>
         <p class="number">A-?</p>
         <hr class="tear">
-        <dl>
-          <div><dt>Name</dt><dd data-from="name"></dd></div>
-          <div><dt>For</dt><dd data-from="service"></dd></div>
-        </dl>
+        <ul id="previewItems"></ul>
+        <p data-from="name"></p>
       </aside>
     </main>`;
 
   const form = document.getElementById("joinForm");
+  if (!form) return;
+  const byId = new Map(b.questions.flatMap((q) => q.choices).map((c) => [c.id, c]));
+
+  function picks() {
+    return [...form.querySelectorAll("[data-choice]")]
+      .map((el) => ({ choiceId: el.dataset.choice, quantity: el.type === "number" ? Number(el.value) || 0 : Number(el.checked) }))
+      .filter((p) => p.quantity > 0);
+  }
+
+  function update() {
+    const items = picks().map((p) => ({ ...byId.get(p.choiceId), quantity: p.quantity }));
+    const total = orderTotal(items);
+    const totalEl = document.getElementById("orderTotal");
+    totalEl.hidden = total == null;
+    totalEl.innerHTML = total == null ? "" : `<span>Total, pay at the counter</span><strong>${money(total)}</strong>`;
+    document.getElementById("previewItems").innerHTML = items.map((i) => `<li>${itemText(i)}</li>`).join("");
+    app.querySelector('[data-from="name"]').textContent = form.elements.name.value;
+  }
+
+  form.addEventListener("click", (e) => {
+    const step = e.target.closest("[data-step]");
+    if (!step) return;
+    const input = step.parentElement.querySelector("input");
+    input.value = Math.min(20, Math.max(0, (Number(input.value) || 0) + Number(step.dataset.step)));
+    update();
+  });
   form.addEventListener("input", (e) => {
     if (e.target.name === "phone") e.target.value = e.target.value.replace(/[^\d+\s-]/g, "");
-    const line = app.querySelector(`[data-from="${e.target.name}"]`);
-    if (line) line.textContent = e.target.value;
+    document.getElementById("joinErr").hidden = true;
+    update();
   });
   form.onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(form);
     const err = document.getElementById("joinErr");
     const btn = document.getElementById("joinBtn");
-    const phone = String(fd.get("phone")).replace(/[\s-]/g, "");
+    const here = screenGuard();
+    const chosen = picks();
+    const missed = b.questions.find((q) => q.required && !q.choices.some((c) => chosen.some((p) => p.choiceId === c.id)));
     err.hidden = true;
+    if (missed) {
+      err.textContent = "Choose an answer for: " + missed.prompt;
+      err.hidden = false;
+      form.querySelector(`[data-question="${missed.id}"] input:not(:disabled)`)?.focus();
+      return;
+    }
     btn.disabled = true;
     btn.textContent = "Getting your number…";
     try {
-      const res = await api.enroll(DQ.QUEUE_ID, String(fd.get("name")).trim(), phone, String(fd.get("service")).trim());
-      sessionStorage.setItem(DQ.SECRET_PREFIX + res.tokenId, res.accessSecret);
-      localStorage.setItem(DQ.PHONE_ACTIVE_PREFIX + DQ.QUEUE_ID + ":" + phone, res.tokenId);
-      navigate("/token/" + res.tokenId);
+      const res = await api.enroll(b.queueId, {
+        displayName: String(fd.get("name")).trim(),
+        phone: String(fd.get("phone")).replace(/[\s-]/g, ""),
+        serviceNote: String(fd.get("service")).trim(),
+        choices: chosen,
+      });
+      localStorage.setItem(DQ.SECRET_PREFIX + res.tokenId, res.accessSecret);
+      localStorage.setItem(DQ.TICKET_PREFIX + b.slug, res.tokenId);
+      if (here()) navigate(`/b/${b.slug}/ticket/${res.tokenId}`);
     } catch (ex) {
       err.textContent = ex.message || "Could not join the queue. Try again.";
       err.hidden = false;
     } finally {
       btn.disabled = false;
-      btn.textContent = "Get my number";
+      btn.textContent = joinWords;
     }
   };
 }
@@ -318,6 +443,8 @@ async function enableTurnAlerts(tokenId, secret) {
   }
 }
 
+const ACTIVE_STATUSES = ["WAITING", "CALLED", "IN_SERVICE"];
+
 const ALERT_MESSAGES = {
   push: "Alerts are on. You can close this page.",
   tab: "Alerts are on. Keep this page open.",
@@ -330,9 +457,16 @@ function lineAhead(n) {
   return `<div class="line" aria-hidden="true">${n > shown ? `<span>+${n - shown}</span>` : ""}${"<i></i>".repeat(shown)}<i class="me"></i></div>`;
 }
 
+function chosenHtml(t) {
+  const total = orderTotal(t.choices);
+  return `${t.choices.length ? `<ul class="token-items">${t.choices.map((i) => `<li>${itemText(i)}</li>`).join("")}</ul>` : ""}
+    ${t.serviceNote ? `<p class="token-service">${escHtml(t.serviceNote)}</p>` : ""}
+    ${total != null ? `<p class="token-total">${money(total)}, pay at the counter</p>` : ""}`;
+}
+
 function tokenHtml(t, alertMode) {
   const number = `<p class="number">${escHtml(t.displayNumber)}</p>`;
-  const service = t.serviceNote ? `<p class="token-service">${escHtml(t.serviceNote)}</p>` : "";
+  const service = chosenHtml(t);
 
   if (t.status === "CALLED") {
     const counter = t.activeClaim?.counterLabel || t.assignedCounterLabel || "the counter";
@@ -369,17 +503,22 @@ function tokenHtml(t, alertMode) {
       </div>`;
   }
 
+  if (t.status === "IN_SERVICE") {
+    return `<div class="ticket"><h1>You’re with ${escHtml(t.assignedCounterLabel || "staff")} now.</h1>${number}${service}</div>`;
+  }
+
   const ended = {
     SERVED: "All done. Thanks for waiting.",
     CANCELLED: "This number is no longer in the queue.",
     NO_SHOW: "You were called but didn’t reach the counter.",
   };
   return `<div class="ticket ticket-spent"><h1>${ended[t.status] || "This number is closed."}</h1>${number}${service}</div>
-    <div class="token-actions"><a class="btn btn-solid btn-big btn-wide" href="/join">Join the queue again</a></div>`;
+    <div class="token-actions"><a class="btn btn-solid btn-big btn-wide" href="/b/${escHtml(t.businessSlug)}">Join again</a></div>`;
 }
 
-function renderToken(tokenId) {
-  const secret = sessionStorage.getItem(DQ.SECRET_PREFIX + tokenId);
+function renderTicket(slug, tokenId) {
+  // Tickets from before this version kept their key in sessionStorage.
+  const secret = localStorage.getItem(DQ.SECRET_PREFIX + tokenId) || sessionStorage.getItem(DQ.SECRET_PREFIX + tokenId);
   app.innerHTML = `
     ${topBar()}
     <main class="page token">
@@ -389,9 +528,9 @@ function renderToken(tokenId) {
   const body = document.getElementById("tokenBody");
   const err = document.getElementById("tokenErr");
   if (!secret) {
-    body.innerHTML = `<h1 class="page-title">Get your place back</h1>
-      <p class="lead">This browser no longer has the key to this number. Join again with the same mobile number and you’ll keep your place.</p>
-      <div class="token-actions"><a class="btn btn-solid btn-big btn-wide" href="/join">Join with my number</a></div>`;
+    body.innerHTML = `<h1 class="page-title">This ticket is on another phone</h1>
+      <p class="lead">Open it in the browser you joined with. If you can’t, tell staff your name and they’ll still see you in line.</p>
+      <div class="token-actions"><a class="btn btn-big btn-wide" href="/b/${escHtml(slug)}">Go to the business page</a></div>`;
     return;
   }
 
@@ -410,6 +549,12 @@ function renderToken(tokenId) {
         tag: "called-" + tokenId,
       });
     } catch (_) {}
+  }
+
+  /** The saved ticket is only useful while it's in the queue. */
+  function forget() {
+    const key = DQ.TICKET_PREFIX + latest.businessSlug;
+    if (localStorage.getItem(key) === tokenId) localStorage.removeItem(key);
   }
 
   function paint() {
@@ -445,14 +590,14 @@ function renderToken(tokenId) {
       },
       async () => {
         await api.cancel(tokenId, secret);
-        sessionStorage.removeItem(DQ.SECRET_PREFIX + tokenId);
-        navigate("/join");
+        forget();
+        navigate("/b/" + latest.businessSlug);
       }
     );
   }
 
   async function refresh() {
-    if (lastStatus && lastStatus !== "WAITING" && lastStatus !== "CALLED") return;
+    if (lastStatus && !ACTIVE_STATUSES.includes(lastStatus)) return;
     try {
       const t = await api.getToken(tokenId, secret);
       if (!body.isConnected) return;
@@ -460,6 +605,10 @@ function renderToken(tokenId) {
       latest = t;
       if (lastStatus === "WAITING" && t.status === "CALLED") notifyCalled(t);
       lastStatus = t.status;
+      if (!ACTIVE_STATUSES.includes(t.status)) forget();
+      const brand = app.querySelector(".brand");
+      brand.textContent = t.businessName;
+      brand.href = "/b/" + t.businessSlug;
       document.title = (t.status === "CALLED" ? "Your turn: " : "") + t.displayNumber + " | " + DQ.PROJECT_NAME;
       err.hidden = true;
       paint();
@@ -476,65 +625,43 @@ function renderToken(tokenId) {
   every(DQ_TICK_MS, () => tickLiveCountdowns("#tokenBody .live-countdown", fetchedAt));
 }
 
-/* ---------- Staff ---------- */
-
-function signInError(role) {
-  const hint = isLocalDev() ? "" : ` On Render, they’re set in ${role}_USERNAME and ${role}_PASSWORD.`;
-  return "That username or password isn’t right." + hint;
-}
-
-function renderStaffLogin() {
-  app.innerHTML = `
-    ${topBar()}
-    <main class="page login">
-      <h1 class="page-title">Staff sign in</h1>
-      <form id="loginForm">
-        <label class="field"><span>Username</span><input name="user" required autocomplete="username" autocapitalize="none" class="input" /></label>
-        <label class="field"><span>Password</span><input name="pass" required type="password" autocomplete="current-password" class="input" /></label>
-        <p id="loginErr" class="error" role="alert" hidden></p>
-        <button class="btn btn-solid btn-big btn-wide">Sign in</button>
-      </form>
-    </main>`;
-  document.getElementById("loginForm").onsubmit = async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const header = basicHeader(String(fd.get("user")).trim(), fd.get("pass"));
-    const err = document.getElementById("loginErr");
-    const btn = e.target.querySelector("button");
-    err.hidden = true;
-    btn.disabled = true;
-    try {
-      await api.board(DQ.QUEUE_ID, header);
-      sessionStorage.setItem(DQ.STAFF_KEY, header);
-      route();
-    } catch (ex) {
-      err.textContent = ex.status === 401 ? signInError("STAFF") : ex.message;
-      err.hidden = false;
-    } finally {
-      btn.disabled = false;
-    }
-  };
-}
+/* ---------- Staff board ---------- */
 
 function personHead(t, right) {
   return `<div class="person-top"><p class="number">${escHtml(t.displayNumber)}</p>${right}</div>
     <p class="person-name">${escHtml(t.displayName)}</p>
-    <p class="person-note">${escHtml(t.serviceNote || "No service note")}</p>`;
+    ${t.choices.length ? `<ul class="person-items">${t.choices.map((i) => `<li>${itemText(i)}</li>`).join("")}</ul>` : ""}
+    ${t.serviceNote ? `<p class="person-note">${escHtml(t.serviceNote)}</p>` : ""}
+    ${orderTotal(t.choices) != null ? `<p class="person-total">${money(orderTotal(t.choices))} to pay</p>` : ""}`;
 }
 
-function calledHtml(t) {
-  return `<li class="person person-called">
-    ${personHead(t, "<p>At the counter</p>")}
-    <form class="inline-form verify-form" data-action="verify" data-dn="${escHtml(t.displayNumber)}">
-      <label>Customer’s code<input name="code" required minlength="6" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" class="input counter-code" /></label>
-      <button class="btn btn-solid">Complete</button>
-    </form>
+function inServiceHtml(t) {
+  const left = t.waitRemainingSeconds;
+  return `<li class="person person-serving">
+    ${personHead(t, `<p>${left == null ? "In progress" : left > 0 ? countdown(left) + " left" : "Time’s up"}</p>`)}
+    <button type="button" class="btn btn-solid" data-visit="finish" data-id="${escHtml(t.tokenId)}" data-dn="${escHtml(t.displayNumber)}">Finish</button>
   </li>`;
 }
 
-function waitingHtml(t, counters, defaultMinutes) {
-  const wait =
-    t.waitRemainingSeconds != null
+function calledHtml(t, timing) {
+  return `<li class="person person-called">
+    ${personHead(t, "<p>Called</p>")}
+    <form class="inline-form verify-form" data-action="verify" data-dn="${escHtml(t.displayNumber)}">
+      <label>Customer’s code<input name="code" required minlength="6" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" class="input counter-code" /></label>
+      <button class="btn btn-solid">${timing === "TIMED_SERVICE" ? "Start" : "Complete"}</button>
+    </form>
+    <p class="person-more">
+      <button type="button" class="link" data-visit="arrive" data-id="${escHtml(t.tokenId)}" data-dn="${escHtml(t.displayNumber)}">They can’t show a code</button>
+      <button type="button" class="link" data-visit="no-show" data-id="${escHtml(t.tokenId)}" data-dn="${escHtml(t.displayNumber)}">They didn’t come</button>
+    </p>
+  </li>`;
+}
+
+function waitingHtml(t, counters, defaultMinutes, timing) {
+  const timed = timing !== "CALL_ONLY";
+  const wait = !timed
+    ? ""
+    : t.waitRemainingSeconds != null
       ? `<p class="person-wait">${countdown(t.waitRemainingSeconds)}</p>`
       : `<p class="person-wait unset">Time not set</p>`;
   const options = counters
@@ -547,10 +674,10 @@ function waitingHtml(t, counters, defaultMinutes) {
   return `<li class="person">
     ${personHead(t, wait)}
     <div class="person-controls">
-      <form class="inline-form" data-action="time" ${ids}>
+      ${!timed ? "" : `<form class="inline-form" data-action="time" ${ids}>
         <label>Minutes needed<input name="minutes" type="number" required min="1" max="240" step="1" value="${t.orderMinutes ?? defaultMinutes}" class="input wait-min" /></label>
         <button class="btn">${t.orderMinutes != null ? "Update time" : "Set time"}</button>
-      </form>
+      </form>`}
       ${
         counters.length > 1
           ? `<form class="inline-form" data-action="move" ${ids}>
@@ -563,10 +690,11 @@ function waitingHtml(t, counters, defaultMinutes) {
   </li>`;
 }
 
-function laneHtml(lane, counters, defaultMinutes) {
+function laneHtml(lane, counters, defaultMinutes, timing) {
   const people =
-    lane.called.map(calledHtml).join("") +
-    lane.waiting.map((t) => waitingHtml(t, counters, defaultMinutes)).join("");
+    lane.inService.map(inServiceHtml).join("") +
+    lane.called.map((t) => calledHtml(t, timing)).join("") +
+    lane.waiting.map((t) => waitingHtml(t, counters, defaultMinutes, timing)).join("");
   return `<section class="lane">
     <div class="lane-head">
       <div><h2>${escHtml(lane.label)}</h2><p>${lane.waiting.length} waiting</p></div>
@@ -582,28 +710,26 @@ function laneHtml(lane, counters, defaultMinutes) {
 
 /** One lane per counter; anyone on no known counter goes in a last lane so they stay visible. */
 function lanesFromBoard(board) {
-  const lanes = (board.counters || []).map((c) => ({ ...c, called: [], waiting: [] }));
-  const other = { label: "No counter yet", called: [], waiting: [] };
+  const lanes = (board.counters || []).map((c) => ({ ...c, inService: [], called: [], waiting: [] }));
+  const other = { label: "No counter yet", inService: [], called: [], waiting: [] };
   const laneFor = (id) => lanes.find((l) => l.counterId === id) || other;
+  board.inService.forEach((t) => laneFor(t.counterId).inService.push(t));
   board.called.forEach((t) => laneFor(t.counterId).called.push(t));
   board.waiting.forEach((t) => laneFor(t.assignedCounterId).waiting.push(t));
-  return other.called.length || other.waiting.length ? [...lanes, other] : lanes;
+  return other.inService.length || other.called.length || other.waiting.length ? [...lanes, other] : lanes;
 }
 
-function renderStaff() {
-  if (!staffAuth()) return renderStaffLogin();
-
+function renderStaffBoard(me) {
   app.innerHTML = `
-    ${topBar(`<a href="/tv">TV display</a><a href="/admin">Entrance QR</a><button type="button" id="logout">Sign out</button>`)}
+    ${dashboardBar(me, "queue")}
     <main class="page">
       <div class="staff-head">
         <div>
-          <h1 class="page-title">Staff board</h1>
+          <h1 class="page-title">${escHtml(me.businessName)}</h1>
           <p id="meta" class="lead">Loading the queue…</p>
         </div>
         <div class="staff-tools">
-          <label class="field"><span>Usual minutes</span><input id="waitTemplateMin" type="number" min="1" max="240" step="1" value="3" class="input" /></label>
-          <button type="button" id="countersAdminBtn" class="btn">Change counters</button>
+          <label class="field" ${me.timing === "CALL_ONLY" ? "hidden" : ""}><span>Usual minutes</span><input id="waitTemplateMin" type="number" min="1" max="240" step="1" value="3" class="input" /></label>
           <button type="button" id="clearQueueBtn" class="btn btn-danger">Clear the queue</button>
         </div>
       </div>
@@ -620,13 +746,13 @@ function renderStaff() {
     if (!boardEl.isConnected) return;
     fetchedAt = Date.now();
     alertEl.hidden = true;
-    const status = { OPEN: "Open", PAUSED: "Paused", CLOSED: "Closed" }[board.queueStatus] || board.queueStatus;
+    const status = board.queueStatus === "OPEN" ? "Taking tickets" : "Not taking new tickets";
     document.getElementById("meta").textContent =
-      `${status}. ${board.waiting.length} waiting, ${board.called.length} at a counter.`;
+      `${status}. ${board.waiting.length} waiting, ${board.called.length + board.inService.length} at a counter.`;
     const lanes = lanesFromBoard(board);
     boardEl.classList.toggle("single", lanes.length === 1);
     const minutes = parseInt(template.value, 10) || 3;
-    boardEl.innerHTML = lanes.map((l) => laneHtml(l, board.counters || [], minutes)).join("");
+    boardEl.innerHTML = lanes.map((l) => laneHtml(l, board.counters || [], minutes, board.timing)).join("");
     tickLiveCountdowns("#board .live-countdown", fetchedAt);
   }
 
@@ -638,13 +764,12 @@ function renderStaff() {
   async function loadBoard() {
     if (staffIsEditing()) return;
     try {
-      const board = await api.board(DQ.QUEUE_ID);
+      const board = await api.board(me.queueId);
       if (!staffIsEditing()) paint(board);
     } catch (ex) {
       if (!boardEl.isConnected) return;
       if (ex.status === 401) {
-        sessionStorage.removeItem(DQ.STAFF_KEY);
-        route();
+        signOut();
         return;
       }
       alertEl.textContent = "The board isn’t updating. " + ex.message;
@@ -666,10 +791,38 @@ function renderStaff() {
     }
   }
 
+  function changeVisit(button) {
+    const { visit, id, dn } = button.dataset;
+    if (visit === "finish") {
+      return act(button, async () => {
+        await api.visit(id, "finish");
+        return dn + " finished";
+      });
+    }
+    const arrived = visit === "arrive";
+    openDialog(
+      {
+        title: arrived ? `Continue without ${dn}’s code?` : `${dn} didn’t come?`,
+        body: arrived
+          ? "<p>Check their name first. The code is how you know it’s the right person.</p>"
+          : "<p>They’ll be taken off the queue and will have to join again.</p>",
+        confirm: arrived ? "It’s them, continue" : "Take them off",
+        danger: !arrived,
+      },
+      async () => {
+        await api.visit(id, visit);
+        toast(arrived ? dn + " is at the counter" : dn + " taken off the queue");
+        loadBoard();
+      }
+    );
+  }
+
   boardEl.addEventListener("click", (e) => {
+    const visit = e.target.closest("[data-visit]");
+    if (visit) return changeVisit(visit);
     const call = e.target.closest("[data-call]");
     if (!call) return;
-    act(call, async () => "Called " + (await api.callNext(DQ.QUEUE_ID, call.dataset.call)).displayNumber);
+    act(call, async () => "Called " + (await api.callNext(me.queueId, call.dataset.call)).displayNumber);
   });
 
   boardEl.addEventListener("change", (e) => {
@@ -688,7 +841,7 @@ function renderStaff() {
         const code = String(fd.get("code")).trim();
         if (!code) throw new Error("Enter the code shown on the customer’s phone.");
         await api.verifyCustomerCode(code);
-        return "Code accepted. Visit completed.";
+        return me.timing === "TIMED_SERVICE" ? "Code accepted. Service started." : "Code accepted. Visit completed.";
       }
       if (action === "time") {
         const minutes = parseInt(fd.get("minutes"), 10);
@@ -701,11 +854,6 @@ function renderStaff() {
     });
   });
 
-  document.getElementById("logout").onclick = () => {
-    sessionStorage.removeItem(DQ.STAFF_KEY);
-    route();
-  };
-
   document.getElementById("clearQueueBtn").onclick = () =>
     openDialog(
       {
@@ -717,46 +865,9 @@ function renderStaff() {
       },
       async (fd) => {
         if (fd.get("word") !== "CLEAR") throw new Error("Type CLEAR in capitals to confirm.");
-        const r = await api.clearQueue(DQ.QUEUE_ID);
+        const r = await api.clearQueue(me.queueId);
         toast("Queue cleared. " + plural(r.cleared ?? 0, "customer", "customers") + " removed.");
         loadBoard();
-      }
-    );
-
-  function askCounterCount(current, adminHeader) {
-    openDialog(
-      {
-        title: "How many counters are open?",
-        body: `<p>You can only change this while the queue is empty.</p>
-          <label class="field"><span>Open counters</span><input name="count" type="number" required min="1" max="12" value="${Number(current)}" class="input" /></label>`,
-        confirm: "Save counters",
-      },
-      async (fd) => {
-        const r = await api.setCounterCount(DQ.QUEUE_ID, parseInt(fd.get("count"), 10), adminHeader);
-        toast(plural(r.count, "counter", "counters") + " open");
-        loadBoard();
-      }
-    );
-  }
-
-  document.getElementById("countersAdminBtn").onclick = () =>
-    openDialog(
-      {
-        title: "Admin sign in",
-        body: `<p>Changing the number of counters needs the admin login.</p>
-          <label class="field"><span>Username</span><input name="user" required autocomplete="off" autocapitalize="none" class="input" /></label>
-          <label class="field"><span>Password</span><input name="pass" type="password" required autocomplete="off" class="input" /></label>`,
-        confirm: "Continue",
-      },
-      async (fd) => {
-        const header = basicHeader(String(fd.get("user")).trim(), fd.get("pass"));
-        try {
-          askCounterCount((await api.getCounterCount(DQ.QUEUE_ID, header)).count, header);
-        } catch (ex) {
-          if (ex.status === 403) throw new Error("That login can’t change counters. Use the admin login.");
-          if (ex.status === 401) throw new Error(signInError("ADMIN"));
-          throw ex;
-        }
       }
     );
 
@@ -764,15 +875,18 @@ function renderStaff() {
   every(DQ_POLL_MS, loadBoard);
   every(DQ_TICK_MS, () => tickLiveCountdowns("#board .live-countdown", fetchedAt));
   // The stream is public and carries no customer details, so use it as a cue to refetch.
-  streamBoard(loadBoard);
+  streamBoard(me.queueId, loadBoard);
 }
 
 /* ---------- TV ---------- */
 
-function renderTv() {
+async function renderTv(slug) {
+  app.innerHTML = "";
+  const b = await loadBusiness(slug);
+  if (!b) return;
   app.innerHTML = `
     <header class="bar">
-      <a class="brand" href="/">${DQ.PROJECT_NAME}</a>
+      <a class="brand" href="/b/${escHtml(b.slug)}">${escHtml(b.name)}</a>
       <span id="clock" class="tv-clock"></span>
     </header>
     <main class="tv-board">
@@ -789,16 +903,16 @@ function renderTv() {
   let fetchedAt = Date.now();
   let shown = null;
 
-  function paint(b) {
+  function paint(board) {
     if (!nowEl.isConnected) return;
     fetchedAt = Date.now();
 
-    const ids = b.called.map((t) => t.displayNumber);
+    const ids = board.called.map((t) => t.displayNumber);
     if (!shown || ids.join() !== shown.join()) {
       const n = ids.length;
       nowEl.className = n ? "tv-now " + (n === 1 ? "one" : n > 4 ? "many" : "") : "tv-idle";
       nowEl.innerHTML = n
-        ? b.called
+        ? board.called
             .map(
               (t) => `<div class="ticket ticket-called tv-call ${shown && !shown.includes(t.displayNumber) ? "fresh" : ""}">
                 <span class="number">${escHtml(t.displayNumber)}</span><span>${escHtml(t.assignedCounterLabel || "Counter")}</span>
@@ -810,7 +924,7 @@ function renderTv() {
     }
 
     nextEl.innerHTML =
-      b.waiting
+      board.waiting
         .slice(0, 7)
         .map(
           (t) => `<li>
@@ -819,13 +933,13 @@ function renderTv() {
           </li>`
         )
         .join("") || "<li>No one waiting</li>";
-    if (b.waiting.length > 7) nextEl.insertAdjacentHTML("beforeend", `<li>${b.waiting.length - 7} more waiting</li>`);
+    if (board.waiting.length > 7) nextEl.insertAdjacentHTML("beforeend", `<li>${board.waiting.length - 7} more waiting</li>`);
     tickLiveCountdowns("#next .live-countdown", fetchedAt);
   }
 
   async function refresh() {
     try {
-      paint(await api.displayBoard(DQ.QUEUE_ID));
+      paint(await api.displayBoard(b.queueId));
     } catch (_) {
       // Keep the last board on screen; the next poll retries.
     }
@@ -838,62 +952,7 @@ function renderTv() {
     tickLiveCountdowns("#next .live-countdown", fetchedAt);
   });
   every(DQ_POLL_MS, refresh);
-  streamBoard(paint);
-}
-
-/* ---------- Entrance QR ---------- */
-
-function renderAdmin() {
-  const joinUrl = location.origin + "/join";
-  app.innerHTML = `
-    ${topBar(`<a href="/staff">Staff board</a><a href="/tv">TV display</a>`)}
-    <main class="page entrance">
-      <div class="ticket poster">
-        <h2>Scan to get your number</h2>
-        <div id="entranceQr" class="qr"></div>
-        <p>No app needed. Your phone shows your place in line.</p>
-      </div>
-      <div class="entrance-info">
-        <h1 class="page-title">Entrance QR</h1>
-        <p class="lead">Print this and put it by the door. Customers scan it to join the queue on their own phone.</p>
-        <p class="join-link" id="joinUrlText">${escHtml(joinUrl)}</p>
-        <div class="actions">
-          <button type="button" id="printQr" class="btn btn-solid">Print the sign</button>
-          <button type="button" id="copyJoinUrl" class="btn">Copy link</button>
-          <a href="/join" class="btn">Open join page</a>
-        </div>
-        ${isLocalDev() ? `<p class="notice" style="margin-top:1.25rem">This link only works on this computer. Open this page on your hosted address before printing.</p>` : ""}
-        <h2>Who uses what</h2>
-        <ul>
-          <li><strong>Customers</strong> use the QR code or join link.</li>
-          <li><strong>Staff</strong> use the <a href="/staff">staff board</a> to set times, call numbers and check codes.</li>
-          <li><strong>The waiting area</strong> shows the <a href="/tv">TV display</a>.</li>
-        </ul>
-        ${
-          isLocalDev()
-            ? `<details>
-          <summary>Local demo logins and IDs</summary>
-          <dl>
-            <dt>Staff login</dt><dd>staff / staff-dev</dd>
-            <dt>Admin login (counter count)</dt><dd>admin / admin-dev</dd>
-            <dt>Queue ID</dt><dd>${DQ.QUEUE_ID}</dd>
-            <dt>Default counter ID</dt><dd>${DQ.COUNTER_ID}</dd>
-          </dl>
-        </details>`
-            : ""
-        }
-      </div>
-    </main>`;
-  drawQr(document.getElementById("entranceQr"), joinUrl, 240);
-  document.getElementById("printQr").onclick = () => window.print();
-  document.getElementById("copyJoinUrl").onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(joinUrl);
-      toast("Link copied");
-    } catch (_) {
-      toast("Couldn’t copy. Select the link above and copy it.", true);
-    }
-  };
+  streamBoard(b.queueId, paint);
 }
 
 route();
